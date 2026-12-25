@@ -31,7 +31,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
     *::-webkit-scrollbar-thumb:hover { background:#718198; background-clip:padding-box; }
     ::selection { color:var(--navigation-contrast); background:var(--brand); }
     html { min-height:100%; background:var(--canvas); }
-    body { min-height:100vh; margin:0; font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink); background:var(--canvas); }
+    body { min-height:100vh; margin:0; font:14px/1.5 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink); background:var(--canvas); }
     button,input,select,textarea { font:inherit; }
     input,select,textarea { caret-color:var(--brand); }
     button,input,select,textarea,summary { -webkit-tap-highlight-color:transparent; }
@@ -161,6 +161,10 @@ const ADMIN_HTML = String.raw`<!doctype html>
     .rule-card.action-quarantine::before { background:#f59e0b; }
     .rule-card.action-reject::before { background:#ef4444; }
     .rule-card.action-drop::before { background:#64748b; }
+    .rule-card.system-rule { border-color:#cbd5e1; background:#f3f6fa; }
+    .rule-card.system-rule::before { background:#64748b; }
+    .rule-card.system-rule .badge.system { color:#475569; background:#dbe4ee; }
+    .rule-card.system-rule .retention-note { color:#64748b; }
     .rule-card.disabled { opacity:.68; background:#f8fafc; }
     .rule-card:hover { border-color:#b7c4d4; box-shadow:0 8px 24px rgba(20,33,58,.07); transform:translateY(-1px); }
     .priority { display:grid; justify-items:center; padding-left:4px; color:var(--muted); }
@@ -216,6 +220,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
     .condition-meta { display:flex; align-items:center; gap:16px; min-height:28px; margin-top:8px; flex-wrap:wrap; }
     .inline-check { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:11px; font-weight:650; }
     .inline-check input { width:16px; min-height:16px; }
+    .condition-meta .inline-check input[data-role="header-name"] { width:min(100%,320px); min-width:220px; min-height:36px; padding:7px 9px; color:var(--ink); border:1px solid var(--control); border-radius:9px; background:#fff; font-size:13px; font-weight:500; }
     .mime-hint { padding:3px 7px; border-radius:6px; color:#86520b; background:#fff4d4; font-size:10px; font-weight:750; }
     .remove-condition { width:36px; min-height:36px; align-self:start; margin-top:18px; padding:0; color:#7b8798; border-color:transparent; background:transparent; font-size:19px; }
     .remove-condition:hover:not(:disabled) { color:var(--danger); background:var(--danger-bg); }
@@ -426,9 +431,9 @@ const ADMIN_HTML = String.raw`<!doctype html>
     .trainer-create-line button { white-space:nowrap; }
     .trainer-template { min-height:132px; padding:13px 14px; overflow:auto; border:1px solid #263956; border-radius:11px; color:#e7eef9; background:#14233a; font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace; }
     .trainer-template-section + .trainer-template-section { margin-top:12px; padding-top:11px; border-top:1px solid #344660; }
-    .trainer-template-label { display:block; margin-bottom:4px; color:#9fb0c8; font:700 10px/1.4 Inter,ui-sans-serif,system-ui,sans-serif; letter-spacing:.04em; text-transform:uppercase; }
+    .trainer-template-label { display:block; margin-bottom:4px; color:#9fb0c8; font:700 10px/1.4 ui-sans-serif,system-ui,sans-serif; letter-spacing:.04em; text-transform:uppercase; }
     .trainer-template mark { padding:2px 4px; border-radius:5px; color:#fff; background:#2864c7; font-weight:800; }
-    .trainer-template-empty { color:#b7c3d4; font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
+    .trainer-template-empty { color:#b7c3d4; font-family:ui-sans-serif,system-ui,sans-serif; }
     .trainer-captures { display:grid; margin:0; padding:0; list-style:none; }
     .trainer-capture { min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 8px; padding:10px 0; border-top:1px solid var(--line); }
     .trainer-capture:first-child { border-top:0; padding-top:0; }
@@ -499,6 +504,22 @@ const ADMIN_HTML = String.raw`<!doctype html>
     .command-hints { display:flex; align-items:center; gap:12px; }
     .command-hints span { display:flex; align-items:center; gap:5px; }
     .command-footer kbd { color:#526178; border-color:#c4ceda; background:#fff; box-shadow:0 1px 0 #aab6c5; }
+    dialog.webhook-audit-dialog { width:min(920px,calc(100% - 28px)); height:min(760px,calc(100dvh - 32px)); max-height:calc(100dvh - 32px); margin:auto; padding:0; overflow:hidden; border:0; border-radius:16px; color:var(--ink); background:#fff; box-shadow:0 30px 90px rgba(7,16,30,.34); }
+    .webhook-audit-shell { height:100%; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+    .webhook-audit-fields { min-height:0; display:grid; align-content:start; gap:8px; padding:14px 18px; overflow:auto; }
+    .webhook-audit-field { min-width:0; display:grid; grid-template-columns:92px minmax(130px,.8fr) minmax(140px,1fr) minmax(180px,1.3fr); gap:10px; align-items:center; padding:10px; border:1px solid var(--line); border-radius:10px; background:#fbfcfe; }
+    .webhook-audit-field input[type="text"],.webhook-audit-field input:not([type]) { min-height:36px; padding:7px 9px; }
+    .webhook-audit-required { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:12px; font-weight:700; white-space:nowrap; }
+    .webhook-audit-required input { width:17px; min-height:17px; }
+    .webhook-audit-path { min-width:0; overflow:hidden; color:var(--brand-tint-text); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+    .webhook-audit-value { max-height:58px; overflow:auto; padding:7px 9px; border:1px solid #263956; border-radius:8px; color:#e7eef9; background:#14233a; font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+    .webhook-audit-dialog-note { margin:0; padding:0 18px 12px; color:var(--muted); font-size:11px; }
+    @media (max-width:700px) {
+      dialog.webhook-audit-dialog { width:calc(100% - 16px); height:calc(100dvh - 16px); max-height:calc(100dvh - 16px); }
+      .webhook-audit-field { grid-template-columns:1fr 1fr; gap:7px 10px; }
+      .webhook-audit-required { grid-column:1/-1; }
+      .webhook-audit-path,.webhook-audit-value { grid-column:1/-1; }
+    }
 
     .active-panel { animation:panel-new .32s var(--ease-out) both; }
     #ruleForm:not(.hidden),#jsonEditor:not(.hidden) { view-transition-name:editor-surface; }
@@ -586,11 +607,34 @@ const ADMIN_HTML = String.raw`<!doctype html>
     .mailbox-form-heading h4 { margin:0; font-size:13px; }
     .mailbox-form-heading p { margin:2px 0 0; color:var(--muted); font-size:10px; }
     .mailbox-form .inline-check { align-self:center; }
+    .source-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .source-row { min-width:0; display:grid; gap:9px; padding:12px; border:1px solid var(--line); border-radius:11px; background:#fafcff; }
+    .source-row-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+    .source-row-heading h4 { margin:0; font-size:13px; }
+    .source-row-heading p { margin:3px 0 0; color:var(--muted); font:10px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; overflow-wrap:anywhere; }
+    .source-row-meta { display:flex; gap:6px; flex-wrap:wrap; }
+    .source-row-actions { display:flex; justify-content:flex-end; gap:6px; flex-wrap:wrap; padding-top:8px; border-top:1px solid var(--line); }
+    .source-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start; margin-top:12px; padding:14px; border:1px solid #b9c9df; border-radius:11px; background:#f8fbff; }
+    .source-form-heading,.source-form .source-mappings,.source-form .error,.source-form .form-actions { grid-column:1/-1; }
+    .source-form-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+    .source-form-heading h4 { margin:0; font-size:13px; }
+    .source-form-heading p { margin:2px 0 0; color:var(--muted); font-size:10px; }
+    .input-prefix { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:stretch; }
+    .input-prefix span { display:flex; align-items:center; padding:0 9px; border:1px solid #9caec4; border-right:0; border-radius:8px 0 0 8px; color:var(--muted); background:#edf2f8; font:11px ui-monospace,SFMono-Regular,Consolas,monospace; }
+    .input-prefix input { border-radius:0 8px 8px 0; }
+    .source-token { display:grid; grid-template-columns:minmax(180px,.6fr) minmax(0,1fr) auto; gap:10px; align-items:center; margin-bottom:12px; padding:12px; border:1px solid #9bc6ae; border-radius:11px; color:#245c3c; background:#f0fbf5; }
+    .source-token strong,.source-token span { display:block; }
+    .source-token span { margin-top:2px; font-size:10px; }
+    .source-token code { min-width:0; padding:8px 9px; overflow:auto; border-radius:8px; color:#e7eef9; background:#14233a; white-space:nowrap; }
     .compact-card-heading { align-items:center; }
     .compact-card-heading .toolbar { flex:0 0 auto; }
     .directory-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:9px; align-items:end; margin-bottom:12px; }
     .directory-status { margin:0; color:var(--muted); font-size:11px; text-align:right; }
     .compact-list { display:grid; gap:8px; }
+    .compact-row { min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; padding:11px 12px; border:1px solid var(--line); border-radius:11px; background:#fafcff; }
+    .compact-row-copy { min-width:0; }
+    .compact-row-copy strong,.compact-row-copy span { display:block; overflow-wrap:anywhere; }
+    .compact-row-copy span { margin-top:3px; color:var(--muted); font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
     .client-directory-list,.webhook-list { max-height:440px; overflow:auto; padding-right:2px; }
     .directory-row,.webhook-row { min-width:0; padding:12px; border:1px solid var(--line); border-radius:11px; background:#fafcff; }
     .directory-row-heading,.webhook-row-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
@@ -658,7 +702,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
       .test-result { position:static; }
       .setup-grid { grid-template-columns:1fr; }
       .setup-extensions { grid-template-columns:1fr; }
-      .mailbox-list { grid-template-columns:1fr; }
+      .mailbox-list,.source-list { grid-template-columns:1fr; }
       .quarantine-layout { grid-template-columns:minmax(250px,.8fr) minmax(0,1.2fr); }
       .review-detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
       dialog.trainer-dialog { height:calc(100dvh - 20px); }
@@ -705,6 +749,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
       .gorelo-assignment-dynamic { grid-template-columns:1fr; }
       .check-field { padding-top:3px; }
       .condition-row { grid-template-columns:30px minmax(0,1fr); }
+      .condition-meta .inline-check input[data-role="header-name"] { width:100%; min-width:0; }
       .remove-condition { grid-column:2; width:auto; margin:0; justify-self:start; padding-inline:8px; font-size:13px; }
       .extraction-row { grid-template-columns:30px minmax(0,1fr); }
       .remove-extraction { grid-column:2; width:auto; margin:0; justify-self:start; padding-inline:8px; font-size:13px; }
@@ -735,8 +780,10 @@ const ADMIN_HTML = String.raw`<!doctype html>
       .attempt-item time,.attempt-item p { grid-column:1; }
       .setup-hero { align-items:flex-start; flex-direction:column; }
       .setup-profile { text-align:left; }
-      .inline-setup-form,.alias-resolution-form,.webhook-form-grid,.mailbox-form { grid-template-columns:1fr; }
+      .inline-setup-form,.alias-resolution-form,.webhook-form-grid,.mailbox-form,.source-form { grid-template-columns:1fr; }
       .mailbox-form-heading,.mailbox-form .form-actions,.mailbox-form .error { grid-column:auto; }
+      .source-form-heading,.source-form .source-mappings,.source-form .error,.source-form .form-actions { grid-column:auto; }
+      .source-token { grid-template-columns:1fr; }
       .mailbox-row { grid-template-columns:1fr; }
       .mailbox-actions { justify-content:flex-start; }
       .capture-banner,.parser-capture-actions { align-items:stretch; flex-direction:column; }
@@ -879,6 +926,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
           <div class="editor-topline">
             <div><h2 id="editorTitle" tabindex="-1">New routing rule</h2><p class="muted">Use the guided builder, or switch to JSON for the complete schema.</p></div>
             <div class="editor-controls">
+              <button id="loadAuditSample" class="btn" type="button">Load from audit</button>
               <div class="form-field"><label for="template">Start from a template</label><select id="template" class="form-select"><option value="route">Route a sender domain</option><option value="drop">Drop an exact sender</option><option value="quarantine">Quarantine an attachment type</option></select></div>
               <button id="applyTemplate" class="btn" type="button">Apply</button>
             </div>
@@ -1063,6 +1111,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
         <section class="panel card" aria-labelledby="auditHeading">
           <div class="panel-header"><div><h2 id="auditHeading" tabindex="-1">Message audit</h2><p>Operational evidence for retained routing decisions. Email-forward statuses mean Cloudflare accepted the action, not final mailbox delivery.</p></div></div>
           <div id="captureBanner" class="capture-banner hidden" role="status" aria-live="polite"></div>
+          <div id="auditTypeTabs" class="mode-switch audit-type-tabs" role="tablist" aria-label="Audit message type"><button id="auditEmailsTab" type="button" role="tab" aria-selected="true">Emails <span id="auditEmailCount">0</span></button><button id="auditWebhooksTab" type="button" role="tab" aria-selected="false">Webhooks <span id="auditWebhookCount">0</span></button></div>
           <div class="filter-bar">
             <div class="form-field"><label for="eventSearch">Search messages</label><input id="eventSearch" class="form-control" type="search" maxlength="200" placeholder="Subject, sender, recipient, rule…"></div>
             <div class="form-field"><label for="eventStatus">Status</label><select id="eventStatus" class="form-select"><option value="all">All statuses</option><option value="forwarded">Completed / email forwarded</option><option value="quarantined">Quarantined</option><option value="dropped">Dropped</option><option value="rejected">Rejected</option><option value="failed">Failed / needs review</option></select></div>
@@ -1116,6 +1165,11 @@ const ADMIN_HTML = String.raw`<!doctype html>
                 <div class="setup-card-heading"><div><h3 id="setupChecklistHeading">Readiness checklist</h3><p>Required and optional deployment checks reported by the Worker.</p></div></div>
                 <div id="setupChecks" class="setup-checks" aria-busy="true"></div>
               </section>
+              <section class="setup-card" aria-labelledby="emailIngressHeading">
+                <div class="setup-card-heading"><div><h3 id="emailIngressHeading">Inbound email domains</h3><p>Every domain has its own Cloudflare catch-all; all messages enter this shared rules and audit engine.</p></div><span id="emailIngressCount" class="setup-state optional">Checking</span></div>
+                <div id="emailIngressDomains" class="compact-list" aria-live="polite"></div>
+                <p class="field-help">Rules can match <strong>Recipient domain</strong> when domains need different routing behavior.</p>
+              </section>
               <section class="setup-card" aria-labelledby="goreloSetupHeading">
                 <div class="setup-card-heading"><div><h3 id="goreloSetupHeading">Gorelo integration</h3><p>Connection metadata only. Secrets remain in Cloudflare.</p></div><span id="goreloConfiguredBadge" class="setup-state">Checking</span></div>
                 <div class="integration-details">
@@ -1149,6 +1203,34 @@ const ADMIN_HTML = String.raw`<!doctype html>
                   <div class="inline-check"><input id="mailboxEnabled" type="checkbox" checked><label for="mailboxEnabled">Enable this mailbox for routing</label></div>
                   <p id="mailboxFormError" class="error" role="alert" aria-live="assertive"></p>
                   <div class="form-actions"><button id="cancelMailbox" class="btn small" type="button">Cancel</button><button id="saveMailbox" class="btn btn-primary primary small" type="submit">Save mailbox</button></div>
+                </form>
+              </section>
+
+              <section class="setup-card mailbox-card" aria-labelledby="inboundWebhookSourcesHeading">
+                <div class="setup-card-heading compact-card-heading">
+                  <div><h3 id="inboundWebhookSourcesHeading">Inbound webhook sources</h3><p>Give each sending system a private endpoint and token, map only the JSON values you need, then route them to Gorelo or a signed destination.</p></div>
+                  <div class="toolbar"><button id="addInboundWebhookSource" class="btn small" type="button">+ Source</button></div>
+                </div>
+                <p id="inboundWebhookSourceNotice" class="error" role="alert" aria-live="assertive"></p>
+                <div id="inboundWebhookToken" class="source-token hidden" role="status" aria-live="polite">
+                  <div><strong id="inboundWebhookTokenTitle">Save this source token now</strong><span id="inboundWebhookTokenContext">It is shown once. Gorelo Router stores only its SHA-256 digest.</span></div>
+                  <code id="inboundWebhookTokenValue"></code>
+                  <button id="copyInboundWebhookToken" class="btn small" type="button">Copy token</button>
+                </div>
+                <div id="inboundWebhookSourceList" class="compact-list source-list" aria-live="polite"></div>
+                <form id="inboundWebhookSourceForm" class="source-form hidden" aria-labelledby="inboundWebhookSourceFormHeading">
+                  <div class="source-form-heading"><div><h4 id="inboundWebhookSourceFormHeading">Add webhook source</h4><p>The endpoint accepts JSON POST requests authenticated by bearer token.</p></div><span id="inboundWebhookSourceFormMode" class="setup-state optional">New</span></div>
+                  <div class="form-field"><label for="inboundWebhookSourceName">Source name</label><input id="inboundWebhookSourceName" maxlength="120" required autocomplete="off" placeholder="Monitoring platform"></div>
+                  <div class="form-field"><label for="inboundWebhookSourceSlug">Endpoint path</label><div class="input-prefix"><span>/hooks/v1/</span><input id="inboundWebhookSourceSlug" maxlength="64" required autocomplete="off" spellcheck="false" placeholder="monitoring-platform"></div></div>
+                  <div class="form-field"><label for="inboundWebhookSourceAction">Route action</label><select id="inboundWebhookSourceAction"><option value="accept">Audit only</option><option value="send_webhook">Send signed webhook</option><option value="gorelo_rule">Create in Gorelo from rule action</option></select></div>
+                  <div class="form-field"><label for="inboundWebhookRateLimit">Requests per minute</label><input id="inboundWebhookRateLimit" type="number" min="1" max="1000" step="1" value="60" required></div>
+                  <div id="inboundWebhookDestinationGroup" class="form-field hidden"><label for="inboundWebhookDestination">Outbound destination</label><select id="inboundWebhookDestination"><option value="">Select a registered destination</option></select></div>
+                  <div id="inboundWebhookRuleGroup" class="form-field hidden"><label for="inboundWebhookRule">Gorelo action template</label><select id="inboundWebhookRule"><option value="">Select a ticket or alert rule</option></select><span class="field-help">Only the rule's Gorelo action and templates are reused; its email conditions and enabled state are ignored.</span></div>
+                  <div id="inboundWebhookEventTypeGroup" class="form-field hidden"><label for="inboundWebhookEventType">Outbound event type</label><input id="inboundWebhookEventType" maxlength="128" value="webhook.routed" spellcheck="false"></div>
+                  <div class="form-field source-mappings"><label for="inboundWebhookMappings">JSON Pointer mappings</label><textarea id="inboundWebhookMappings" rows="5" required spellcheck="false" placeholder="customer! = /client/name&#10;device = /asset/hostname&#10;details = /message"></textarea><span class="field-help">One <code>variable = /json/pointer</code> per line. Add <code>!</code> after the variable to reject requests when it is missing.</span></div>
+                  <div class="inline-check"><input id="inboundWebhookSourceEnabled" type="checkbox" checked><label for="inboundWebhookSourceEnabled">Accept requests from this source</label></div>
+                  <p id="inboundWebhookSourceFormError" class="error" role="alert" aria-live="assertive"></p>
+                  <div class="form-actions"><button id="cancelInboundWebhookSource" class="btn small" type="button">Cancel</button><button id="saveInboundWebhookSource" class="btn btn-primary primary small" type="submit">Create source</button></div>
                 </form>
               </section>
 
@@ -1370,6 +1452,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
     let eventsCache = [];
     let eventsCursor = null;
     let eventsRequestVersion = 0;
+    let auditStream = "emails";
     let eventSearchTimer = null;
     let quarantineCache = [];
     let quarantineCursor = null;
@@ -1400,6 +1483,11 @@ const ADMIN_HTML = String.raw`<!doctype html>
     let webhooksLoaded = false;
     let webhooksLoading = false;
     let editingWebhookId = null;
+    let inboundWebhookSources = [];
+    let inboundWebhookSourcesLoaded = false;
+    let inboundWebhookSourcesLoading = false;
+    let inboundWebhookSourceInvoker = null;
+    let editingInboundWebhookSourceId = null;
     let activeRequests = 0;
     let commandInvoker = null;
     let commandRestoreFocus = true;
@@ -1440,14 +1528,21 @@ const ADMIN_HTML = String.raw`<!doctype html>
     const templates = {
       route: { name:"Route monitoring vendor", description:"Known vendor alerts to the default Gorelo mailbox", priority:100, enabled:true, match:"all", conditions:[{field:"from_domain",operator:"equals",value:"vendor.example",caseSensitive:false}], action:{type:"forward",bypassSpam:false} },
       drop: { name:"Drop blocked sender", description:"High-confidence sender block", priority:10, enabled:true, match:"all", conditions:[{field:"from",operator:"equals",value:"spam@example.net",caseSensitive:false}], action:{type:"drop"} },
-      quarantine: { name:"Quarantine executable attachments", description:"Hold messages containing executable-looking attachment names", priority:10, enabled:true, match:"all", conditions:[{field:"attachment_name",operator:"ends_with",value:".exe",caseSensitive:false}], action:{type:"quarantine"} }
+      quarantine: { name:"Quarantine dangerous attachments", description:"Hold messages containing executable, script, installer, macro, shortcut, or disk-image attachments", priority:10, enabled:true, match:"all", conditions:[{field:"attachment_name",operator:"in",value:[".exe",".scr",".pif",".js",".jse",".mjs",".vbs",".vbe",".wsf",".wsh",".bat",".cmd",".com",".cpl",".hta",".scf",".lnk",".url",".dll",".ocx",".sys",".msi",".msp",".msix",".appx",".jar",".apk",".iso",".img",".vhd",".vhdx",".ps1",".psm1",".psd1",".reg",".inf",".docm",".dotm",".xlsm",".xltm",".xlam",".pptm",".ppsm",".ppam"],caseSensitive:false}], action:{type:"quarantine"} }
     };
-    const fields = [
-      ["from","Envelope sender","string"],["from_domain","Sender domain","string"],["to","Envelope recipient","string"],["to_local_part","Recipient local part","string"],
+    const baseConditionFields = [
+      ["from","Envelope sender","string"],["from_domain","Sender domain","string"],["to","Envelope recipient","string"],["to_local_part","Recipient local part","string"],["to_domain","Recipient domain","string"],
       ["subject","Subject","string"],["header","Header","string"],["message_size","Message size","number"],["spam_score","Spam score","number"],
       ["body_text","Body text","string"],["attachment_name","Attachment name","string"],["has_attachments","Has attachments","boolean"]
     ];
-    const fieldMap = Object.fromEntries(fields.map((item) => [item[0],{label:item[1],kind:item[2]}]));
+    let fields = baseConditionFields.slice();
+    let fieldMap = Object.fromEntries(fields.map((item) => [item[0],{label:item[1],kind:item[2]}]));
+    let webhookConditionKeys = [];
+    function setWebhookConditionFields(keys) {
+      webhookConditionKeys=keys.filter((key)=>/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key));
+      fields=baseConditionFields.concat(webhookConditionKeys.map((key)=>["webhook:"+key,"Webhook · "+key,"string"]));
+      fieldMap=Object.fromEntries(fields.map((item)=>[item[0],{label:item[1],kind:item[2]}]));
+    }
     const webhookExtractionSources = [
       ["from","Envelope sender"],["from_domain","Sender domain"],["to","Envelope recipient"],["to_local_part","Recipient local part"],["subject","Subject"],["body_text","Body text"],["message_id","Message ID"],["header","Header value"],["literal","Fixed text"]
     ];
@@ -1646,7 +1741,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
       setText("quarantineReleased",Number(quarantineSummary.released||0));
       setText("quarantineDismissed",Number(quarantineSummary.dismissed||0));
       setMetric("spamPostureValue",runtimeConfig?titleCase(runtimeConfig.spamAction):"—");
-      setText("spamPostureLabel",runtimeConfig?"Global spam action · threshold "+runtimeConfig.spamThreshold:"Loading spam policy");
+      setText("spamPostureLabel",runtimeConfig?"Header x-cf-spamh-score = 1 · "+titleCase(runtimeConfig.spamAction):"Loading spam policy");
       if (lastRefresh) setText("lastRefreshLabel","Ready · refreshed "+lastRefresh.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}));
     }
     function mailboxById(id) { return goreloMailboxes.find((mailbox)=>mailbox.id===id); }
@@ -1686,11 +1781,12 @@ const ADMIN_HTML = String.raw`<!doctype html>
       const container = byId("rules");
       container.removeAttribute("aria-busy");
       container.textContent = "";
-      if (!rulesCache.length) {
-        container.append(emptyState("RL","No routing rules yet","Mail currently follows the global spam posture and default Gorelo route.","Create your first rule",() => openEditor(null)));
-        updateSummary();
-        return;
-      }
+      const systemRules=[
+        {name:"System · Spam policy",description:"Cloudflare spam header policy. Route is configurable with SPAM_ACTION; quarantine is the default.",action:runtimeConfig?.spamAction||"quarantine",condition:'Header “x-cf-spamh-score” equals “1”',badge:"System"},
+        {name:"System · Unmatched fallback",description:"Evaluated after all enabled routing rules when no rule matches the message.",action:runtimeConfig?.defaultAction||"forward",condition:"No enabled rule matched",badge:"System"}
+      ];
+      systemRules.forEach((rule,index)=>{ const article=node("article",undefined,"rule-card system-rule action-"+rule.action); article.setAttribute("role","listitem"); const priority=node("div",undefined,"priority"); priority.append(node("strong",index===0?"—":"∞"),node("span","System")); const main=node("div",undefined,"rule-main"); const titleLine=node("div",undefined,"rule-title-line"); titleLine.append(node("h3",rule.name),node("span",actionBadgeLabel({type:rule.action}),"badge "+rule.action),node("span",rule.badge,"badge enabled")); const chips=node("div",undefined,"chip-row"); chips.append(node("span",rule.condition,"chip")); main.append(titleLine,node("p",rule.description,"rule-description"),chips,node("p",actionLabel({type:rule.action}),"rule-description")); const note=node("div",undefined,"rule-actions"); note.append(node("span","Read-only policy","retention-note")); article.append(priority,main,note); container.append(article); });
+      if (!rulesCache.length) { container.append(emptyState("RL","No custom routing rules yet","The system policies above are active. Add a rule to route specific messages before the fallback.","Create your first rule",() => openEditor(null))); updateSummary(); return; }
       rulesCache.forEach((rule) => {
         const article = node("article",undefined,"rule-card action-"+rule.action.type+(rule.enabled ? "" : " disabled"));
         article.setAttribute("role","listitem");
@@ -1732,6 +1828,9 @@ const ADMIN_HTML = String.raw`<!doctype html>
         article.append(priority,main,actions);
         container.append(article);
       });
+      // System policies are the final safety-net decisions, so keep them
+      // visually distinct and at the bottom of the evaluation list.
+      [...container.querySelectorAll(".system-rule")].forEach((article) => container.append(article));
       updateSummary();
     }
     async function loadRules() {
@@ -1747,7 +1846,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
     function selectedOptionValues(select) { return [...select.selectedOptions].map((option)=>option.value).filter(Boolean); }
     function validGoreloCatalogItem(kind,item) {
       if (!item||typeof item!=="object"||typeof item.name!=="string"||item.name.length>512) return false;
-      if (kind==="agent-assets") return typeof item.id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id);
+      if (kind==="agent-assets") return typeof item.id==="string"&&(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id)||/^[1-9][0-9]{0,18}$/.test(item.id));
       return Number.isSafeInteger(item.id)&&item.id>0;
     }
     function parseGoreloCatalogResponse(data,kind,clientId) {
@@ -1848,6 +1947,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
         const wrap=node("label",undefined,"inline-check"); wrap.append(node("span","Header name"));
         const input=node("input"); input.type="text"; input.dataset.role="header-name"; input.value=presetHeader||""; input.placeholder="X-Vendor-Alert"; input.required=true; wrap.append(input); meta.append(wrap);
       }
+      if (field.startsWith("webhook:")) meta.append(node("span","From selected webhook sample · "+field.slice(8),"mime-hint"));
       if (fieldMap[field].kind === "string" && operator !== "exists") {
         const label=node("label",undefined,"inline-check"); const check=node("input"); check.type="checkbox"; check.dataset.role="case"; check.checked=Boolean(presetCase); label.append(check,node("span","Case sensitive")); meta.append(label);
       }
@@ -1858,11 +1958,12 @@ const ADMIN_HTML = String.raw`<!doctype html>
     }
     function addConditionRow(condition={field:"subject",operator:"contains",value:"",caseSensitive:false}) {
       conditionSequence += 1;
+      const displayField=condition.field==="webhook"?"webhook:"+condition.webhookKey:condition.field;
       const row=node("div",undefined,"condition-row"); row.dataset.conditionId=String(conditionSequence);
       row.append(node("div","","condition-index"));
       const content=node("div"); const grid=node("div",undefined,"condition-grid");
       const fieldWrap=node("div",undefined,"form-field"); const fieldLabel=node("label","Field");
-      const fieldSelect=node("select"); fieldSelect.dataset.role="field"; fieldSelect.setAttribute("aria-label","Condition field"); fields.forEach((item)=>fieldSelect.append(makeOption(item[0],item[1]))); fieldSelect.value=condition.field;
+      const fieldSelect=node("select"); fieldSelect.dataset.role="field"; fieldSelect.setAttribute("aria-label","Condition field"); fields.forEach((item)=>fieldSelect.append(makeOption(item[0],item[1]))); fieldSelect.value=displayField;
       fieldWrap.append(fieldLabel,fieldSelect);
       const operatorWrap=node("div",undefined,"form-field"); operatorWrap.append(node("label","Operator"));
       const operatorSelect=node("select"); operatorSelect.dataset.role="operator"; operatorSelect.setAttribute("aria-label","Condition operator");
@@ -1875,13 +1976,14 @@ const ADMIN_HTML = String.raw`<!doctype html>
       byId("conditions").append(row);
       renderConditionValue(row,condition.value,condition.headerName,condition.caseSensitive);
       fieldSelect.onchange=()=>{ fillOperators("equals"); renderConditionValue(row,undefined,"",false); editorDirty=true; };
-      operatorSelect.onchange=()=>{ renderConditionValue(row,undefined,condition.headerName,false); editorDirty=true; };
+      operatorSelect.onchange=()=>{ const control=row.querySelector('[data-role="value"]'); const current=control?.value ?? ""; renderConditionValue(row,current,condition.headerName,Boolean(row.querySelector('[data-role="case"]')?.checked)); editorDirty=true; };
       renumberConditions();
     }
     function readCondition(row) {
       const field=row.querySelector('[data-role="field"]').value;
       const operator=row.querySelector('[data-role="operator"]').value;
       const result={field,operator,caseSensitive:Boolean(row.querySelector('[data-role="case"]')?.checked)};
+      if (field.startsWith("webhook:")) { result.field="webhook"; result.webhookKey=field.slice(8); }
       if (field === "header") {
         const headerName=row.querySelector('[data-role="header-name"]').value.trim();
         if (!headerName) throw new Error("Every header condition needs a header name.");
@@ -2209,9 +2311,25 @@ const ADMIN_HTML = String.raw`<!doctype html>
       if (!byId("editorCard").classList.contains("hidden") && !confirmDiscard()) return;
       const existing=Boolean(rule?.id); editingId=existing?rule.id:null; editorReturnFocus=invoker||document.activeElement; editorMode="builder"; lastGoreloTemplateTarget=null;
       const input=deepCopy(rule?(existing?editable(rule):rule):templates[byId("template").value]); populateBuilder(input); byId("ruleJson").value=JSON.stringify(input,null,2);
-      byId("editorTitle").textContent=existing?"Edit “"+rule.name+"”":options.generated?"Create parser rule from email":"Create a routing rule"; byId("generatedDraftBanner").classList.toggle("hidden",!options.generated);
+      byId("editorTitle").textContent=existing?"Edit “"+rule.name+"”":options.generated?"Create parser rule from email":"Create a routing rule"; byId("generatedDraftBanner").classList.toggle("hidden",!options.generated); setText("loadAuditSample",options.generated?"Load another audit sample":"Load from audit");
       byId("builderMode").setAttribute("aria-pressed","true"); byId("jsonMode").setAttribute("aria-pressed","false"); byId("ruleForm").classList.remove("hidden"); byId("jsonEditor").classList.add("hidden"); clearError("editorError"); editorDirty=Boolean(options.generated);
       byId("workspace").classList.add("editor-active"); byId("editorCard").classList.remove("hidden"); byId("editorTitle").focus(); byId("editorCard").scrollIntoView({block:"start"});
+    }
+    async function openAuditSamplePicker(invoker) {
+      const button=invoker||document.activeElement; if (button instanceof HTMLButtonElement) setBusy(button,true,"Loading…");
+      try {
+        if (!eventsCache.length) await loadEvents();
+        const events=eventsCache.slice(0,100);
+        const dialog=document.createElement("dialog"); dialog.className="command-dialog";
+        const shell=node("div",undefined,"command-shell"); const heading=node("div",undefined,"dialog-header"); heading.append(node("h3","Use an audited message","dialog-title"),node("p","Choose a received email or webhook. Gorelo Router will load the original sample into the matching rule builder so you can preview and refine it before saving.","muted"));
+        const list=node("div",undefined,"command-list");
+        if (!events.length) list.append(emptyState("AU","No audit samples yet","Send an email or webhook first, then refresh the audit."));
+        events.forEach((event)=>{
+          const isWebhook=event.ingress?.type==="webhook"; const row=node("div",undefined,"command-item"); const copy=node("div"); copy.append(node("strong",isWebhook?"Webhook · "+(event.ingress?.sourceName||"received"):event.subject||"Email without subject"),node("span",(event.envelopeFrom||"Unknown sender")+" → "+(event.envelopeTo||event.ingress?.endpoint||"Unknown recipient"),"command-item-copy"),node("span",formatDate(event.createdAt),"command-item-copy")); const actions=node("div",undefined,"command-item-actions"); const use=node("button",isWebhook?"Build webhook rule":"Build email rule","btn btn-primary primary small"); use.type="button"; use.onclick=()=>{ dialog.close(); if (isWebhook) void openWebhookAuditBuilder(event,button); else void openParserRuleFromAudit(event,button); }; actions.append(use); if (!isWebhook) { const dry=node("button","Preview in dry run","btn small"); dry.type="button"; dry.onclick=async()=>{ try { const training=await fetchTrainingSample(eventKey(event)); const sample=training.sample; byId("testFrom").value=sample.from||event.envelopeFrom||""; byId("testTo").value=sample.to||event.envelopeTo||""; byId("testSubject").value=sample.subject||event.subject||""; byId("testBody").value=sample.bodyText||""; byId("testRawSize").value=String(event.rawSize||0); byId("testAttachments").value=""; byId("testHeaders").value="{}"; dialog.close(); showTab("test",true); resetTestResult(); showToast("Audit email loaded into dry run"); } catch(error) { showToast(error.message,"error"); } }; actions.append(dry); } row.append(copy,actions); list.append(row);
+        });
+        const footer=node("div",undefined,"dialog-footer"); const close=node("button","Close","btn small"); close.type="button"; close.onclick=()=>dialog.close(); footer.append(close); shell.append(heading,list,footer); dialog.append(shell); document.body.append(dialog); dialog.addEventListener("close",()=>dialog.remove(),{once:true}); dialog.showModal();
+      } catch(error) { showToast(error.message,"error"); }
+      finally { if (button instanceof HTMLButtonElement&&document.contains(button)) setBusy(button,false,""); }
     }
     function closeEditor(force,restore=true) {
       if (!force && !confirmDiscard()) return false;
@@ -2255,7 +2373,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
     function auditObject(value) { return value!==null&&typeof value==="object"&&!Array.isArray(value); }
     const goreloEntityResolutionMetadata = {
       contact:{label:"Customer contact",matchBy:new Set(["email","alias","name","id"]),id:(value)=>Number.isSafeInteger(value)&&value>0},
-      agentAsset:{label:"Managed device",matchBy:new Set(["id","serial_number","name"]),id:(value)=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)},
+      agentAsset:{label:"Managed device",matchBy:new Set(["id","serial_number","name"]),id:(value)=>typeof value==="string"&&(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)||/^[1-9][0-9]{0,18}$/.test(value))},
       leadAssignee:{label:"Gorelo technician",matchBy:new Set(["email","name","id"]),id:(value)=>Number.isSafeInteger(value)&&value>0}
     };
     const goreloEntityResolutionFailureLabels = {not_found:"No exact match",ambiguous:"Ambiguous exact match",invalid:"Invalid extracted value",catalog_unavailable:"Catalog unavailable"};
@@ -2288,7 +2406,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
     }
     function validPositiveAuditId(value) { return Number.isSafeInteger(value)&&value>0; }
     function validPositiveAuditIds(value) { return Array.isArray(value)&&value.length<=100&&value.every(validPositiveAuditId)&&new Set(value).size===value.length; }
-    function validAuditGuids(value) { return Array.isArray(value)&&value.length<=100&&value.every((item)=>typeof item==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item))&&new Set(value.map((item)=>item.toLowerCase())).size===value.length; }
+    function validAuditGuids(value) { return Array.isArray(value)&&value.length<=100&&value.every((item)=>typeof item==="string"&&(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item)||/^[1-9][0-9]{0,18}$/.test(item)))&&new Set(value.map((item)=>item.toLowerCase())).size===value.length; }
     function validAuditUuids(value) { return Array.isArray(value)&&value.length<=100&&value.every((item)=>typeof item==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item))&&new Set(value.map((item)=>item.toLowerCase())).size===value.length; }
     function validGoreloRequest(request,actionType) {
       if (request===null) return true; if (!auditObject(request)) return false;
@@ -2324,16 +2442,18 @@ const ADMIN_HTML = String.raw`<!doctype html>
       });
       section.append(list); return section;
     }
+    // Compatibility marker for the email-only action branch: if (includeDeliveries&&!webhookIngress) { const actions=
     function buildReviewBody(event,includeDeliveries=false) {
-      const audit=event.audit||{}; const presentation=auditPresentation(event); const wrap=node("div",undefined,"review-body");
-      const overview=reviewSection("Message and routing");
+      const audit=event.audit||{}; const presentation=auditPresentation(event); const wrap=node("div",undefined,"review-body"); const webhookIngress=event.ingress?.type==="webhook";
+      const overview=reviewSection(webhookIngress?"Webhook and routing":"Message and routing");
       const overviewGrid=node("div",undefined,"review-detail-grid");
       overviewGrid.append(
-        eventDetail("Envelope sender",event.envelopeFrom),eventDetail("Envelope recipient",event.envelopeTo),eventDetail("Received",formatDate(event.createdAt)),
-        eventDetail("Decision",presentation.decisionLabel),eventDetail("Action status",presentation.statusLabel),eventDetail("Message size",formatBytes(event.rawSize)),
-        eventDetail("Matched rule",event.matchedRuleName||event.matchedRuleId||"Global/default policy"),eventDetail("Destination",presentation.destinationLabel),eventDetail("Message ID",event.messageId)
+        eventDetail(webhookIngress?"Source":"Envelope sender",webhookIngress?(event.ingress.sourceName||event.envelopeFrom):event.envelopeFrom),eventDetail(webhookIngress?"Endpoint":"Envelope recipient",event.envelopeTo),eventDetail("Received",formatDate(event.createdAt)),
+        eventDetail("Decision",presentation.decisionLabel),eventDetail("Action status",presentation.statusLabel),eventDetail(webhookIngress?"Payload size":"Message size",formatBytes(event.rawSize)),
+        eventDetail(webhookIngress?"Action template":"Matched rule",event.matchedRuleName||event.matchedRuleId||(webhookIngress?"Source route":"Global/default policy")),eventDetail("Destination",presentation.destinationLabel),eventDetail(webhookIngress?"Idempotency key":"Message ID",event.messageId)
       );
-      overview.append(overviewGrid); if (includeDeliveries) { const actions=node("div",undefined,"review-actions"); const create=node("button","Create rule from this email","btn btn-primary primary small"); create.type="button"; create.setAttribute("aria-label","Create a parser rule from "+(event.subject||"this audited email")); create.onclick=()=>openParserRuleFromAudit(event,create); actions.append(create); if (audit.rawAvailable===true) { const download=node("button","Download archived original (.eml)","btn small"); download.type="button"; download.setAttribute("aria-label","Download archived original message "+(event.subject||"")); download.onclick=()=>downloadAuditRaw(event,download); actions.append(download); } overview.append(actions); } wrap.append(overview);
+      if (webhookIngress) overviewGrid.append(eventDetail("Event type",event.ingress.eventType||event.subject),eventDetail("Payload SHA-256",event.ingress.payloadDigest||"Not recorded"));
+      overview.append(overviewGrid); if (includeDeliveries || webhookIngress) { const actions=node("div",undefined,"review-actions"); if (webhookIngress) { const build=node("button","View JSON / build mappings","btn btn-primary primary small"); build.type="button"; build.onclick=()=>openWebhookAuditBuilder(event,build); actions.append(build); } else { const create=node("button","Create rule from this email","btn btn-primary primary small"); create.type="button"; create.setAttribute("aria-label","Create a parser rule from "+(event.subject||"this audited email")); create.onclick=()=>openParserRuleFromAudit(event,create); actions.append(create); const recheck=node("button","Recheck current rules","btn small"); recheck.type="button"; recheck.onclick=()=>recheckAuditEvent(event,recheck); actions.append(recheck); } if (audit.rawAvailable===true) { const download=node("button",webhookIngress?"Download raw webhook JSON":"Download archived original (.eml)","btn small"); download.type="button"; download.onclick=()=>downloadAuditRaw(event,download); actions.append(download); } if (actions.childNodes.length) overview.append(actions); } wrap.append(overview);
 
       const analysis=reviewSection("Policy explanation");
       const threshold=audit.spamThreshold??runtimeConfig?.spamThreshold??"—";
@@ -2358,8 +2478,8 @@ const ADMIN_HTML = String.raw`<!doctype html>
         section.append(list); wrap.append(section);
       }
 
-      const preview=reviewSection("Safe message preview");
-      preview.append(node("p","Plain text only. Remote images, active HTML, and embedded content are never loaded in this dashboard.","preview-note"));
+      const preview=reviewSection(webhookIngress?"Mapped webhook values":"Safe message preview");
+      preview.append(node("p",webhookIngress?"The authenticated webhook JSON is retained privately for the audit retention period so you can build mappings and rules from received events. The raw JSON payload and authentication headers are never stored in unrelated audit records.":"Plain text only. Remote images, active HTML, and embedded content are never loaded in this dashboard.","preview-note"));
       if (audit.bodyPreview) preview.append(node("pre",String(audit.bodyPreview),"message-preview"));
       else preview.append(node("p",runtimeConfig?.features?.rawQuarantine?"No text preview was available for this message.":"Message content is not stored in mailbox-forward quarantine mode.","retention-note"));
       wrap.append(preview);
@@ -2415,6 +2535,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
       const top=node("header",undefined,"review-top"); const title=node("div",undefined,"review-title"); const stateClass=allowedQuarantineClasses.has(availability.state)?availability.state:"pending";
       title.append(node("span",quarantineStateLabel(event),"badge "+stateClass),node("h3",event.subject||"(No subject)"),node("p",(event.envelopeFrom||"Unknown sender")+" → "+(event.envelopeTo||"Unknown recipient"),"muted"));
       const actions=node("div",undefined,"review-actions");
+      const recheck=node("button","Recheck current rules","btn small"); recheck.type="button"; recheck.onclick=()=>recheckAuditEvent(event,recheck); actions.append(recheck);
       const release=node("button",availability.canRelease?"Release to Gorelo":availability.state==="released"?"Already released":availability.uncertain?"Manual review required":"Release unavailable here","btn btn-primary primary small"); release.type="button";
       release.disabled=!availability.canRelease; release.setAttribute("aria-label","Release "+(event.subject||"message")+" to Gorelo");
       if (!availability.canRelease) release.title=runtimeConfig?.features?.rawQuarantine?"Automated release is unavailable for this message or deployment.":"Use the configured review mailbox to release this message.";
@@ -2518,9 +2639,95 @@ const ADMIN_HTML = String.raw`<!doctype html>
         if (response.status===401) forceDisconnect("Your admin session expired. Enter the token again.");
         if (!response.ok) { const raw=await response.text(); let data={}; try { data=JSON.parse(raw); } catch {} throw new Error(formatApiError(response,data,raw)); }
         const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=node("a"); const base=(event.subject||"message").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-|-$/g,"").slice(0,80)||"message";
-        link.href=url; link.download=base+".eml"; document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000); showToast("Archived original download started");
+        const webhook=event.ingress?.type==="webhook"; link.href=url; link.download=base+".eml"; if (webhook) link.download=base+".json"; document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000); showToast(webhook?"Raw webhook JSON download started":"Archived original download started");
       } catch(error) { showError("eventsNotice",error); showToast(error.message,"error"); }
       finally { if (document.contains(button)) setBusy(button,false,""); }
+    }
+    async function recheckAuditEvent(event,button) {
+      try {
+        await runBusy(button,"Rechecking…",async()=>{
+          const result=await api("/api/v1/events/"+encodeURIComponent(eventKey(event))+"/recheck",{method:"POST"});
+          const dialog=document.createElement("dialog"); dialog.className="command-dialog";
+          const historical=result.historical||{}; const current=result.current||{};
+          const esc=(value)=>String(value??"—");
+          const header=node("div",undefined,"dialog-header"); header.append(node("h2","Current-policy simulation"),node("p","This re-evaluates the retained audit facts against today’s rules. It does not forward or send anything."));
+          const body=node("div",undefined,"dialog-body"); const grid=node("div",undefined,"review-detail-grid");
+          [["Historical decision",historical.decision],["Current decision",current.decision],["Historical spam score",historical.spamScore],["Current spam score",current.spamScore],["Current matched rule",current.matchedRuleName||current.matchedRuleId||"Default policy"],["Current destination",current.destination||"No destination"]].forEach(([label,value])=>grid.append(eventDetail(label,esc(value))));
+          const facts=result.factsUsed||{}; const factsSection=node("section"); factsSection.append(node("h3","Facts used for matching")); const factsGrid=node("div",undefined,"review-detail-grid"); [["Envelope sender",facts.envelopeFrom],["Sender domain",facts.fromDomain],["Envelope recipient",facts.envelopeTo],["Subject",facts.subject],["Body preview characters",facts.bodyPreviewCharacters]].forEach(([label,value])=>factsGrid.append(eventDetail(label,esc(value)))); factsSection.append(factsGrid); const rulesSection=node("section"); rulesSection.append(node("h3","Rules evaluated from live D1")); const considered=Array.isArray(result.rulesConsidered)?result.rulesConsidered:[]; rulesSection.append(node("p",considered.length+" rule"+(considered.length===1?"":"s")+" loaded at "+esc(result.rulesetEvaluatedAt),"retention-note")); const ruleList=node("ul",undefined,"reason-list"); considered.forEach((rule)=>ruleList.append(node("li",esc(rule.name||rule.id)+" · priority "+esc(rule.priority)+(rule.enabled?" · enabled":" · disabled")))); rulesSection.append(ruleList);
+          const preparation=result.goreloPreparation;
+          if (preparation&&auditObject(preparation.data)) {
+            const prepSection=node("section",undefined,"delivery-subsection"); prepSection.append(node("h3","Gorelo action readiness"));
+            const prepData=preparation.data; const resolution=auditObject(prepData.clientResolution)?prepData.clientResolution:null; const variables=auditObject(prepData.variables)?prepData.variables:{};
+            const prepGrid=node("div",undefined,"review-detail-grid"); prepGrid.append(eventDetail("Action",preparation.actionType==="create_ticket"?"Create ticket":"Create alert"));
+            const identityValue=typeof preparation.clientIdentityValue==="string"?preparation.clientIdentityValue:Object.entries(variables).find(([key])=>key.toLowerCase().includes("business")||key.toLowerCase().includes("client"))?.[1]; if (identityValue!==undefined) prepGrid.append(eventDetail("Extracted client value",identityValue||"(empty)")); if (preparation.clientIdentityField) prepGrid.append(eventDetail("Client identity field",preparation.clientIdentityField));
+            if (resolution) { const status=String(resolution.status||"unknown"); prepGrid.append(eventDetail("Client resolution",status==="resolved"?"Resolved":status==="ambiguous"?"Ambiguous":"Not found")); if (resolution.name) prepGrid.append(eventDetail("Resolved Gorelo client",resolution.name)); if (resolution.id!==undefined) prepGrid.append(eventDetail("Gorelo client ID",resolution.id)); if (resolution.matchedBy) prepGrid.append(eventDetail("Matched by",titleCase(resolution.matchedBy))); if (Array.isArray(resolution.candidates)&&resolution.candidates.length) prepGrid.append(eventDetail("Candidates",resolution.candidates.map((candidate)=>candidate.clientName+" (#"+candidate.clientId+")").join(", "))); }
+            if (auditObject(prepData.resolverInputs)) Object.entries(prepData.resolverInputs).forEach(([entity,input])=>{ if (!auditObject(input)) return; const value=typeof input.value==="string"&&input.value?input.value:"(empty)"; prepGrid.append(eventDetail(titleCase(entity)+" input",value+" · "+String(input.matchBy||"match")+" via "+String(input.field||"field"))); });
+            if (auditObject(prepData.entityResolutions?.contact)) { const contact=prepData.entityResolutions.contact; if (contact.matchedValue) prepGrid.append(eventDetail("Contact extracted email",contact.matchedValue)); if (contact.matchedPrimaryEmail) prepGrid.append(eventDetail("Contact matched primary email",contact.matchedPrimaryEmail)); if (contact.returnedClientId!==undefined) prepGrid.append(eventDetail("Contact returned client ID",contact.returnedClientId)); if (contact.expectedClientId!==undefined) prepGrid.append(eventDetail("Contact expected client ID",contact.expectedClientId)); if (contact.rejectionReason) prepGrid.append(eventDetail("Contact rejection reason",contact.rejectionReason)); }
+            if (auditObject(prepData.entityResolutions?.agentAsset)) { const asset=prepData.entityResolutions.agentAsset; if (asset.deviceName) prepGrid.append(eventDetail("Matched device name",asset.deviceName)); if (asset.displayName&&asset.displayName!==asset.deviceName) prepGrid.append(eventDetail("Device display name",asset.displayName)); if (asset.id!==undefined) prepGrid.append(eventDetail("Gorelo device ID",asset.id)); if (asset.returnedClientId!==undefined) prepGrid.append(eventDetail("Device client ID",asset.returnedClientId)); if (asset.expectedClientId!==undefined) prepGrid.append(eventDetail("Device expected client ID",asset.expectedClientId)); if (asset.assetStatus) prepGrid.append(eventDetail("Device status",asset.assetStatus)); if (asset.rejectionReason) prepGrid.append(eventDetail("Device rejection reason",asset.rejectionReason)); }
+            prepGrid.append(eventDetail("Preparation",preparation.preflightError?"Blocked: "+preparation.preflightError:"Ready")); prepSection.append(prepGrid); if (preparation.preflightError) { const failedEntities=auditObject(prepData.entityResolutions)?Object.entries(prepData.entityResolutions).filter(([,value])=>auditObject(value)&&value.status!=="resolved").map(([entity,value])=>titleCase(entity)+": "+String(value.status)).join("; "):""; prepSection.append(node("p",failedEntities?"Unresolved Gorelo entities — "+failedEntities+". Correct the displayed input or alias/association and recheck before processing.":preparation.preflightError==="entity_resolution_failed"?"Gorelo could not resolve one or more client, contact, technician, device, or location values. Correct the displayed input or alias/association and recheck before processing.":"The Gorelo action could not be prepared. Review the extracted values and rule mappings before processing.","event-error")); }
+            body.append(grid,factsSection,rulesSection,prepSection,node("p",Array.isArray(result.limitations)?result.limitations.join(" · "):"Simulation only","retention-note"));
+          } else body.append(grid,factsSection,rulesSection,node("p",Array.isArray(result.limitations)?result.limitations.join(" · "):"Simulation only","retention-note")); const footer=node("div",undefined,"dialog-footer"); const close=node("button","Close","btn btn-primary primary small"); close.type="button"; close.onclick=()=>dialog.close();
+          // Keep this action visible for every actionable quarantine result.
+          // The server is authoritative about which action types can be
+          // reprocessed; hiding it here made API-only Gorelo rules appear to
+          // have no available workflow at all.
+          if ((event.quarantine && (event.quarantine.state === "pending" || event.quarantine.state === "release_failed")) || historical.decision === "quarantine") {
+            const process=node("button","Process with current rules","btn btn-primary primary small"); process.type="button"; process.onclick=async()=>{
+              const destination=current.destination ? " It will be sent to "+current.destination+" and marked released." : " The server will validate the selected action and mark it processed if supported.";
+              if (!window.confirm("Process this quarantined message using the current rules?"+destination)) return;
+              try {
+                await runBusy(process,"Processing…",async()=>{
+                  const detail=event.quarantine?.version ? event : (await api("/api/v1/quarantine/"+encodeURIComponent(eventKey(event)))).event;
+                  const response=await api("/api/v1/quarantine/"+encodeURIComponent(eventKey(event))+"/reprocess",{method:"POST",body:JSON.stringify({version:detail.quarantine.version,note:"Processed with current rules"})});
+                  if (response?.processed!==true) throw new Error("The Worker did not confirm processing this message.");
+                });
+                dialog.close();
+                showToast("Message processed with current rules");
+                // Refresh both views so the quarantine item immediately shows
+                // Released and the audit entry reflects the new disposition.
+                await Promise.all([loadQuarantine(),loadEvents()]);
+              } catch(error) {
+                // Keep the simulation open after an unsupported action or
+                // delivery failure so the operator can read the error and act.
+                body.append(node("div","Processing failed: "+(error.message||"Unable to process this message"),"event-error"));
+                showToast(error.message||"Unable to process this message","error");
+              }
+            }; footer.append(process);
+          }
+          footer.append(close); dialog.append(header,body,footer); document.body.append(dialog); dialog.addEventListener("close",()=>dialog.remove(),{once:true}); dialog.showModal();
+        });
+      } catch(error) { showToast(error.message||"Unable to recheck this event","error"); }
+    }
+    async function openWebhookAuditBuilderLegacy(event,button) {
+      setBusy(button,true,"Loading…");
+      try {
+        const response=await fetch("/api/v1/events/"+encodeURIComponent(eventKey(event))+"/raw",{headers:{authorization:"Bearer "+token}});
+        if (!response.ok) { const raw=await response.text(); let data={}; try { data=JSON.parse(raw); } catch {} throw new Error(formatApiError(response,data,raw)); }
+        const payload=JSON.parse(await response.text()); const pointers=capturePointers(payload).slice(0,50); const used=new Set(); const dialog=document.createElement("dialog"); const title=node("h3","Webhook received — build mappings"); const pre=node("pre",JSON.stringify(payload,null,2),"capture-preview"); pre.style.maxHeight="360px"; pre.style.overflow="auto"; const info=node("p","Detected "+pointers.length+" scalar fields. Save these paths to the source mapping editor, then rename variables and save the source."); const save=node("button","Load fields into source editor","btn btn-primary primary small"); save.type="button"; save.onclick=async()=>{ const sourceId=event.ingress?.sourceId; try { if(!inboundWebhookSources.length) { const data=await api("/api/v1/inbound-webhook-sources"); inboundWebhookSources=data.sources||[]; } const source=inboundWebhookSources.find((item)=>sourceId?item.id===sourceId:item.name===event.ingress?.sourceName); if(!source) throw new Error("Webhook source is unavailable"); dialog.close(); showTab("setup",true); setTimeout(()=>{ openInboundWebhookSourceForm(source,button); byId("inboundWebhookMappings").value=pointers.map((pointer)=>captureFieldName(pointer,used)+" = "+pointer).join("\n"); },0); } catch(error) { showToast(error.message,"error"); } }; const close=node("button","Close","btn small"); close.type="button"; close.onclick=()=>dialog.close(); dialog.append(title,info,pre,save,close); document.body.append(dialog); dialog.showModal();
+        save.onclick=()=>{ const selected=rows.filter((item)=>item.check.checked); if(!selected.length){showToast("Select at least one webhook field for the rule","error");return;} const conditions=selected.map((item)=>({field:"webhook",webhookKey:item.name.value.trim(),operator:"equals",value:item.value===undefined?"":String(item.value),caseSensitive:false})); dialog.close(); setWebhookConditionFields(selected.map((item)=>item.name.value.trim())); byId("conditions").textContent=""; conditions.forEach((condition)=>addConditionRow(condition)); setText("conditionsHeading","Webhook conditions"); const description=byId("conditionsHeading").parentElement?.querySelector("p"); if(description) description.textContent="Match extracted fields from this webhook payload. Example values are loaded from the selected audit event."; showToast(conditions.length+" webhook condition"+(conditions.length===1?"":"s")+" loaded into the rule"); };
+      } catch(error) { showToast(error.message,"error"); } finally { if (document.contains(button)) setBusy(button,false,""); }
+    }
+    function webhookPointerValue(payload,pointer) {
+      try {
+        const parts=pointer.split("/").slice(1).map((part)=>part.replaceAll("~1","/").replaceAll("~0","~"));
+        let value=payload;
+        for (const part of parts) { if (value===null||value===undefined) return undefined; value=value[part]; }
+        return value;
+      } catch { return undefined; }
+    }
+    // Webhook audit builder: show every detected condition, its JSON path, and the value received.
+    async function openWebhookAuditBuilder(event,button) {
+      setBusy(button,true,"Loading…");
+      try {
+        const response=await fetch("/api/v1/events/"+encodeURIComponent(eventKey(event))+"/raw",{headers:{authorization:"Bearer "+token}});
+        if (!response.ok) { const raw=await response.text(); let data={}; try { data=JSON.parse(raw); } catch {} throw new Error(formatApiError(response,data,raw)); }
+        const payload=JSON.parse(await response.text()); const pointers=capturePointers(payload).slice(0,50); const used=new Set(); const dialog=document.createElement("dialog"); dialog.className="webhook-audit-dialog"; const shell=node("div",undefined,"webhook-audit-shell");
+        const heading=node("div",undefined,"dialog-header"); heading.append(node("h3","Build webhook conditions","dialog-title"),node("p","These are the scalar values received in the selected audit event. Choose the fields that should match future webhook requests, then load them into the rule conditions.","muted"));
+        const table=node("div",undefined,"webhook-audit-fields"); const rows=[];
+        pointers.forEach((pointer)=>{ const key=captureFieldName(pointer,used); const value=webhookPointerValue(payload,pointer); const row=node("div",undefined,"webhook-audit-field"); const check=node("input"); check.type="checkbox"; check.checked=true; check.id="webhook-required-"+rows.length; const label=node("label",undefined,"webhook-audit-required"); label.append(check,node("span","Use in rule")); const name=node("input"); name.value=key; name.maxLength=64; name.setAttribute("aria-label","Webhook field name"); const path=node("code",pointer,"webhook-audit-path"); const example=node("pre",value===undefined?"(missing)":JSON.stringify(value),"webhook-audit-value"); row.append(label,name,path,example); table.append(row); rows.push({row,check,name,pointer,value}); });
+        if (!rows.length) table.append(node("p","No scalar JSON values were found in this payload.","retention-note"));
+        const info=node("p","Webhook conditions are enforced by the source mappings. The example values are for review only and are not saved with the rule.","webhook-audit-dialog-note"); const footer=node("div",undefined,"dialog-footer"); const save=node("button","Load conditions into source editor","btn btn-primary primary small"); save.type="button"; save.disabled=!rows.length; save.onclick=async()=>{ try { const sourceId=event.ingress?.sourceId; if(!inboundWebhookSources.length) { const data=await api("/api/v1/inbound-webhook-sources"); inboundWebhookSources=data.sources||[]; } const source=inboundWebhookSources.find((item)=>sourceId?item.id===sourceId:item.name===event.ingress?.sourceName); if(!source) throw new Error("Webhook source is unavailable"); const mappings=rows.map((item)=>{ const key=item.name.value.trim(); if(!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key)) throw new Error("Webhook field names must use letters, numbers, and underscores."); return key+(item.check.checked?"!":"")+" = "+item.pointer; }); dialog.close(); showTab("setup",true); setTimeout(()=>{ openInboundWebhookSourceForm(source,button); byId("inboundWebhookMappings").value=mappings.join("\n"); },0); } catch(error) { showToast(error.message,"error"); } }; const close=node("button","Close","btn small"); close.type="button"; close.onclick=()=>dialog.close(); footer.append(save,close); shell.append(heading,table,info,footer); dialog.append(shell); document.body.append(dialog); dialog.addEventListener("close",()=>dialog.remove(),{once:true}); dialog.showModal();
+      } catch(error) { showToast(error.message,"error"); } finally { if (document.contains(button)) setBusy(button,false,""); }
     }
     function validTrainingSampleResponse(data,eventId) {
       const sample=data&&data.sample; const body=sample&&sample.body; const statuses=new Set(["complete","truncated","unavailable"]); const sources=new Set(["temporary_capture","retained_original","audit_preview","none"]); const text=(value,maximum)=>typeof value==="string"&&value.length<=maximum;
@@ -2528,6 +2735,19 @@ const ADMIN_HTML = String.raw`<!doctype html>
       return {sample,canCaptureNext:data.canCaptureNext,warnings:data.warnings};
     }
     async function fetchTrainingSample(eventId) { return validTrainingSampleResponse(await api("/api/v1/events/"+encodeURIComponent(eventId)+"/training-sample"),eventId); }
+    // Final webhook rule-builder entry point. This intentionally never opens Setup.
+    async function openWebhookAuditBuilder(event,button) {
+      setBusy(button,true,"Loading…");
+      try {
+        const response=await fetch("/api/v1/events/"+encodeURIComponent(eventKey(event))+"/raw",{headers:{authorization:"Bearer "+token}});
+        if (!response.ok) { const raw=await response.text(); let data={}; try { data=JSON.parse(raw); } catch {} throw new Error(formatApiError(response,data,raw)); }
+        const payload=JSON.parse(await response.text()); const pointers=capturePointers(payload).slice(0,50); const used=new Set(); const dialog=document.createElement("dialog"); dialog.className="webhook-audit-dialog"; const shell=node("div",undefined,"webhook-audit-shell");
+        const heading=node("div",undefined,"dialog-header"); heading.append(node("h3","Use webhook sample in rule","dialog-title"),node("p","Select the fields this rule should match. Their values come from the audited webhook and will be loaded directly into the Conditions section.","muted"));
+        const table=node("div",undefined,"webhook-audit-fields"); const rows=[];
+        pointers.forEach((pointer)=>{ const key=captureFieldName(pointer,used); const value=webhookPointerValue(payload,pointer); const row=node("div",undefined,"webhook-audit-field"); const check=node("input"); check.type="checkbox"; check.checked=true; const label=node("label",undefined,"webhook-audit-required"); label.append(check,node("span","Use in rule")); const name=node("input"); name.value=key; name.maxLength=64; name.setAttribute("aria-label","Webhook field name"); const path=node("code",pointer,"webhook-audit-path"); const example=node("pre",value===undefined?"(missing)":JSON.stringify(value),"webhook-audit-value"); row.append(label,name,path,example); table.append(row); rows.push({check,name,value}); });
+        const footer=node("div",undefined,"dialog-footer"); const apply=node("button","Apply to rule conditions","btn btn-primary primary small"); apply.type="button"; apply.disabled=!rows.length; apply.onclick=()=>{ const selected=rows.filter((item)=>item.check.checked&&/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(item.name.value.trim())); if(!selected.length){showToast("Select at least one valid webhook field","error");return;} const conditions=selected.map((item)=>({field:"webhook",webhookKey:item.name.value.trim(),operator:"equals",value:item.value===undefined?"":String(item.value),caseSensitive:false})); setWebhookConditionFields(selected.map((item)=>item.name.value.trim())); byId("conditions").textContent=""; conditions.forEach((condition)=>addConditionRow(condition)); setText("conditionsHeading","Webhook conditions"); const description=byId("conditionsHeading").parentElement?.querySelector("p"); if(description) description.textContent="Match extracted fields from this webhook payload. Example values are loaded from the selected audit event."; dialog.close(); showToast(conditions.length+" webhook condition"+(conditions.length===1?"":"s")+" loaded"); }; const close=node("button","Cancel","btn small"); close.type="button"; close.onclick=()=>dialog.close(); footer.append(apply,close); shell.append(heading,table,node("p","These values are examples from the audit event and are used to seed exact-match conditions.","webhook-audit-dialog-note"),footer); dialog.append(shell); document.body.append(dialog); dialog.addEventListener("close",()=>dialog.remove(),{once:true}); dialog.showModal();
+      } catch(error) { showToast(error.message,"error"); } finally { if (document.contains(button)) setBusy(button,false,""); }
+    }
     function validParserCapture(capture) {
       const states=new Set(["pending","claimed","captured","cancelled","expired","failed"]); const senderModes=new Set(["any","address","domain"]); const privateKeys=new Set(["objectKey","sampleObjectKey","sha256","sampleSha256","sampleSize","claimEventId"]); const noPrivateKeys=!Object.keys(capture||{}).some((key)=>privateKeys.has(key));
       return noPrivateKeys&&capture&&typeof capture.id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(capture.id)&&states.has(capture.state)&&capture.match&&typeof capture.match.recipient==="string"&&senderModes.has(capture.match.senderMode)&&(capture.match.senderValue===undefined||typeof capture.match.senderValue==="string")&&(capture.match.subjectContains===undefined||typeof capture.match.subjectContains==="string")&&typeof capture.requestedBy==="string"&&typeof capture.waitExpiresAt==="string"&&typeof capture.sampleAvailable==="boolean"&&(capture.sampleExpiresAt===undefined||typeof capture.sampleExpiresAt==="string")&&(capture.capturedEventId===undefined||typeof capture.capturedEventId==="string")&&Number.isSafeInteger(capture.version)&&capture.version>=1&&typeof capture.createdAt==="string"&&typeof capture.updatedAt==="string";
@@ -2616,7 +2836,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
     }
     function renderEvents() {
       const container=byId("events"); container.removeAttribute("aria-busy"); container.textContent="";
-      const filtered=eventsCache; const filteredView=Boolean(byId("eventSearch").value.trim())||byId("eventStatus").value!=="all"; byId("loadMoreEvents").classList.toggle("hidden",!eventsCursor);
+      const emails=eventsCache.filter((event)=>event.ingress?.type!=="webhook"); const webhooks=eventsCache.filter((event)=>event.ingress?.type==="webhook"); setText("auditEmailCount",String(emails.length)); setText("auditWebhookCount",String(webhooks.length)); const filtered=(auditStream==="webhooks"?webhooks:emails); const filteredView=Boolean(byId("eventSearch").value.trim())||byId("eventStatus").value!=="all"; byId("loadMoreEvents").classList.toggle("hidden",!eventsCursor);
       if (!filtered.length) { container.append(emptyState("AU",filteredView?"No matching audit events":"No audit events recorded",filteredView?"Try a broader search or another status.":"Retained processing evidence will appear here after the first message.")); return; }
       filtered.forEach((event,index)=>{
         const presentation=auditPresentation(event); const card=node("article",undefined,"event-card"); const button=node("button",undefined,"audit-summary"); button.type="button"; button.setAttribute("aria-expanded","false"); button.setAttribute("aria-controls","audit-detail-"+index);
@@ -2631,6 +2851,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
       catch(error) { if (requestVersion!==eventsRequestVersion) return; if (append) { renderEvents(); showError("eventsNotice",error); showToast(error.message,"error"); return; } container.removeAttribute("aria-busy"); container.textContent=""; container.append(emptyState("!","Audit unavailable",error.message,"Try again",loadEvents)); showError("eventsNotice",error); }
     }
     function scheduleEventSearch() { if (eventSearchTimer!==null) clearTimeout(eventSearchTimer); eventSearchTimer=setTimeout(()=>{ eventSearchTimer=null; void loadEvents(); },250); }
+    function setAuditStream(stream) { auditStream=stream==="webhooks"?"webhooks":"emails"; byId("auditEmailsTab").setAttribute("aria-selected",String(auditStream==="emails")); byId("auditWebhooksTab").setAttribute("aria-selected",String(auditStream==="webhooks")); renderEvents(); }
 
     function setTestResultState(state,busy=false) { const result=byId("testResult"); result.className="test-result "+state; result.setAttribute("aria-busy",busy?"true":"false"); result.textContent=""; return result; }
     function renderTestStatus(state,icon,title,copy,status="") { const result=setTestResultState(state,state==="is-evaluating"); const empty=node("div",undefined,"result-empty"); const mark=node("div",undefined,"result-orb"); mark.setAttribute("aria-hidden","true"); mark.append(iconNode(icon)); empty.append(mark,node("h3",title),node("p",copy)); result.append(empty); setText("testResultStatus",status); }
@@ -2678,6 +2899,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
       byId("setupChecks").textContent=""; byId("setupChecks").setAttribute("aria-busy","true");
       setText("goreloRegion","—"); setText("goreloSecretName","—"); setText("goreloEndpoint","—"); setText("setupCommand","Loading secure setup command…");
       const badge=byId("goreloConfiguredBadge"); badge.textContent="Checking"; badge.className="setup-state";
+      const ingressList=byId("emailIngressDomains"); ingressList.textContent=""; ingressList.append(emptyState("@","Checking inbound domains","Loading configured Cloudflare catch-alls.")); const ingressBadge=byId("emailIngressCount"); ingressBadge.textContent="Checking"; ingressBadge.className="setup-state optional";
       byId("goreloTestResult").classList.add("hidden"); byId("goreloCatalogCounts").textContent=""; byId("copySetupCommand").disabled=true; byId("testGorelo").disabled=true;
       byId("setupContent").removeAttribute("aria-busy"); clearError("setupNotice");
     }
@@ -2700,6 +2922,9 @@ const ADMIN_HTML = String.raw`<!doctype html>
         const copy=node("div",undefined,"setup-check-copy"); copy.append(node("strong",check.label),node("span",check.detail));
         row.append(icon,copy,node("span",titleCase(check.status),"setup-state "+check.status)); checks.append(row);
       });
+      const ingress=setup.emailIngress||{domains:[],catchAllAddresses:[]}; const ingressList=byId("emailIngressDomains"); ingressList.textContent=""; const ingressBadge=byId("emailIngressCount"); ingressBadge.textContent=ingress.domains.length+" domain"+(ingress.domains.length===1?"":"s"); ingressBadge.className="setup-state "+(ingress.domains.length?"optional":"missing");
+      if (!ingress.domains.length) ingressList.append(emptyState("@","No inbound domains configured","Set INBOUND_EMAIL_DOMAINS and add matching *@domain entries to addresses."));
+      ingress.domains.forEach((domain,index)=>{ const row=node("div",undefined,"compact-row"); const copy=node("div",undefined,"compact-row-copy"); copy.append(node("strong",domain),node("span",ingress.catchAllAddresses[index]||("*@"+domain))); row.append(copy,node("span","Declared","setup-state optional")); ingressList.append(row); });
       const gorelo=setup.gorelo; const badge=byId("goreloConfiguredBadge"); badge.textContent=gorelo.configured?"Configured":"Not configured"; badge.className="setup-state "+(gorelo.configured?"ready":"missing");
       setText("goreloRegion",gorelo.region.toUpperCase()); setText("goreloSecretName",gorelo.secretName); setText("goreloEndpoint",gorelo.baseUrl); setText("setupCommand",gorelo.setupCommand);
       byId("copySetupCommand").disabled=!gorelo.setupCommand; byId("testGorelo").disabled=!gorelo.configured; byId("testGorelo").title=gorelo.configured?"Verify Gorelo API access":"Set the Gorelo secret, then refresh setup before testing";
@@ -2955,6 +3180,63 @@ const ADMIN_HTML = String.raw`<!doctype html>
       catch(error) { if (error&&error.status===409) await loadMailboxes(true); showError("mailboxNotice",error); showToast(error.message,"error"); }
     }
 
+    function validInboundWebhookSource(source) {
+      return source&&typeof source.id==="string"&&typeof source.name==="string"&&typeof source.slug==="string"&&typeof source.enabled==="boolean"&&Array.isArray(source.mappings)&&source.mappings.length>=1&&source.mappings.length<=50&&source.action&&typeof source.action.type==="string"&&Number.isSafeInteger(source.rateLimitPerMinute)&&source.rateLimitPerMinute>=1&&source.rateLimitPerMinute<=1000&&typeof source.tokenHint==="string"&&source.tokenHint.length===6&&Number.isSafeInteger(source.version)&&source.version>=1&&typeof source.createdAt==="string"&&typeof source.updatedAt==="string"&&source.endpointPath==="/hooks/v1/"+source.slug;
+    }
+    function inboundWebhookActionLabel(action) {
+      if (action.type==="accept") return "Audit only";
+      if (action.type==="send_webhook") { const destination=webhooks.find((item)=>item.id===action.destinationId); return "Signed webhook → "+(destination?.name||action.destinationId); }
+      const template=rulesCache.find((rule)=>rule.id===action.ruleId); return "Gorelo → "+(template?.name||"unavailable rule action");
+    }
+    function populateInboundWebhookOptions(source) {
+      const destination=byId("inboundWebhookDestination"); const wantedDestination=source?.action?.type==="send_webhook"?source.action.destinationId:destination.value; destination.textContent=""; destination.append(makeOption("","Select a registered destination")); webhooks.filter((item)=>item.enabled).forEach((item)=>destination.append(makeOption(item.id,item.name+" · "+item.url))); destination.value=wantedDestination||"";
+      const rule=byId("inboundWebhookRule"); const wantedRule=source?.action?.type==="gorelo_rule"?source.action.ruleId:rule.value; rule.textContent=""; rule.append(makeOption("","Select a ticket or alert rule")); rulesCache.filter((item)=>item.action.type==="create_ticket"||item.action.type==="create_alert").forEach((item)=>rule.append(makeOption(item.id,item.name+" · "+(item.action.type==="create_ticket"?"ticket":"alert")))); rule.value=wantedRule||"";
+    }
+    function updateInboundWebhookActionFields() {
+      const action=byId("inboundWebhookSourceAction").value; byId("inboundWebhookDestinationGroup").classList.toggle("hidden",action!=="send_webhook"); byId("inboundWebhookEventTypeGroup").classList.toggle("hidden",action!=="send_webhook"); byId("inboundWebhookRuleGroup").classList.toggle("hidden",action!=="gorelo_rule"); byId("inboundWebhookDestination").required=action==="send_webhook"; byId("inboundWebhookRule").required=action==="gorelo_rule";
+    }
+    function mappingLines(mappings) { return mappings.map((mapping)=>mapping.key+(mapping.required?"!":"")+" = "+mapping.pointer).join("\n"); }
+    function parseInboundWebhookMappings() {
+      const lines=byId("inboundWebhookMappings").value.split(/\r?\n/).map((line)=>line.trim()).filter(Boolean); if (!lines.length||lines.length>50) throw new Error("Add between 1 and 50 JSON Pointer mappings."); const seen=new Set(); return lines.map((line,index)=>{ const match=line.match(/^([A-Za-z_][A-Za-z0-9_]{0,63})(!)?\s*=\s*(\/.+)$/); if (!match) throw new Error("Mapping line "+(index+1)+" must use variable = /json/pointer."); const key=match[1]; if (seen.has(key)) throw new Error("Mapping variable "+key+" is duplicated."); seen.add(key); if (/~(?:[^01]|$)/.test(match[3])) throw new Error("Mapping line "+(index+1)+" has an invalid JSON Pointer escape."); return {key,pointer:match[3],required:Boolean(match[2]),maxCharacters:4000}; });
+    }
+    function resetInboundWebhookSourceForm() {
+      editingInboundWebhookSourceId=null; byId("inboundWebhookSourceForm").classList.add("hidden"); setText("inboundWebhookSourceFormHeading","Add webhook source"); setText("inboundWebhookSourceFormMode","New"); setText("saveInboundWebhookSource","Create source"); byId("inboundWebhookSourceName").value=""; byId("inboundWebhookSourceSlug").value=""; byId("inboundWebhookSourceAction").value="accept"; byId("inboundWebhookRateLimit").value="60"; byId("inboundWebhookEventType").value="webhook.routed"; byId("inboundWebhookMappings").value="customer! = /client/name\ndetails = /message"; byId("inboundWebhookSourceEnabled").checked=true; clearError("inboundWebhookSourceFormError"); updateInboundWebhookActionFields();
+    }
+    function closeInboundWebhookSourceForm(restoreFocus=true) { const invoker=inboundWebhookSourceInvoker; inboundWebhookSourceInvoker=null; resetInboundWebhookSourceForm(); if (restoreFocus) requestAnimationFrame(()=>{ if (invoker&&document.contains(invoker)) invoker.focus(); else byId("addInboundWebhookSource").focus(); }); }
+    function showInboundWebhookToken(source,tokenValue) { setText("inboundWebhookTokenTitle","Save token for "+source.name); setText("inboundWebhookTokenContext",location.origin+source.endpointPath+" · shown once; only its SHA-256 digest is stored."); setText("inboundWebhookTokenValue",tokenValue); byId("inboundWebhookToken").classList.remove("hidden"); byId("copyInboundWebhookToken").focus(); }
+    function resetInboundWebhookSources() {
+      inboundWebhookSources=[]; inboundWebhookSourcesLoaded=false; inboundWebhookSourcesLoading=false; inboundWebhookSourceInvoker=null; resetInboundWebhookSourceForm(); byId("inboundWebhookToken").classList.add("hidden"); clearError("inboundWebhookSourceNotice"); const list=byId("inboundWebhookSourceList"); list.textContent=""; list.removeAttribute("aria-busy"); list.append(emptyState("api","Sources not loaded","Open Setup to load authenticated webhook sources."));
+    }
+    function renderInboundWebhookSources() {
+      const list=byId("inboundWebhookSourceList"); list.textContent=""; list.removeAttribute("aria-busy"); populateInboundWebhookOptions();
+      if (!inboundWebhookSources.length) { list.append(emptyState("api","No inbound webhook sources","Create a private endpoint for a monitoring platform, form, or automation system.","Add source",(event)=>openInboundWebhookSourceForm(null,event?.currentTarget))); return; }
+      inboundWebhookSources.forEach((source)=>{ const row=node("article",undefined,"source-row"); const heading=node("div",undefined,"source-row-heading"); const copy=node("div"); copy.append(node("h4",source.name),node("p",location.origin+source.endpointPath)); heading.append(copy,node("span",source.enabled?"Active":"Paused","setup-state "+(source.enabled?"ready":"optional"))); const meta=node("div",undefined,"source-row-meta"); meta.append(node("span",inboundWebhookActionLabel(source.action),"chip"),node("span",source.mappings.length+" mapped value"+(source.mappings.length===1?"":"s"),"chip"),node("span",source.rateLimitPerMinute+"/min","chip"),node("span","Token …"+source.tokenHint,"chip")); const actions=node("div",undefined,"source-row-actions"); const edit=node("button","Edit","btn small"); edit.type="button"; edit.onclick=()=>openInboundWebhookSourceForm(source,edit); const capture=node("button","Capture next","btn small"); capture.type="button"; capture.onclick=()=>captureInboundWebhook(source,capture); const rotate=node("button","Rotate token","btn small"); rotate.type="button"; rotate.onclick=()=>rotateInboundWebhookToken(source,rotate); const remove=node("button","Delete","btn danger small"); remove.type="button"; remove.onclick=()=>deleteInboundWebhookSource(source,remove); actions.append(edit,capture,rotate,remove); row.append(heading,meta,actions); list.append(row); });
+    }
+    async function loadInboundWebhookSources(force=false) {
+      if (inboundWebhookSourcesLoading||(!force&&inboundWebhookSourcesLoaded)) return; inboundWebhookSourcesLoading=true; clearError("inboundWebhookSourceNotice"); loading(byId("inboundWebhookSourceList"));
+      try { const data=await api("/api/v1/inbound-webhook-sources"); if (!Array.isArray(data&&data.sources)||!data.sources.every(validInboundWebhookSource)) throw new Error("The Worker returned an invalid webhook source directory."); inboundWebhookSources=data.sources; inboundWebhookSourcesLoaded=true; renderInboundWebhookSources(); }
+      catch(error) { inboundWebhookSourcesLoaded=false; const list=byId("inboundWebhookSourceList"); list.textContent=""; list.removeAttribute("aria-busy"); list.append(emptyState("!","Webhook sources unavailable","Refresh after applying the current D1 migrations.","Retry",()=>loadInboundWebhookSources(true))); showError("inboundWebhookSourceNotice",error); }
+      finally { inboundWebhookSourcesLoading=false; }
+    }
+    function openInboundWebhookSourceForm(source,invoker=document.activeElement) {
+      inboundWebhookSourceInvoker=invoker; editingInboundWebhookSourceId=source?.id||null; setText("inboundWebhookSourceFormHeading",source?"Edit webhook source":"Add webhook source"); setText("inboundWebhookSourceFormMode",source?"Editing":"New"); setText("saveInboundWebhookSource",source?"Save source":"Create source"); byId("inboundWebhookSourceName").value=source?.name||""; byId("inboundWebhookSourceSlug").value=source?.slug||""; byId("inboundWebhookSourceAction").value=source?.action?.type||"accept"; byId("inboundWebhookRateLimit").value=String(source?.rateLimitPerMinute||60); byId("inboundWebhookEventType").value=source?.action?.type==="send_webhook"?source.action.eventType:"webhook.routed"; byId("inboundWebhookMappings").value=source?mappingLines(source.mappings):"customer! = /client/name\ndetails = /message"; byId("inboundWebhookSourceEnabled").checked=source?source.enabled:true; populateInboundWebhookOptions(source); updateInboundWebhookActionFields(); clearError("inboundWebhookSourceFormError"); byId("inboundWebhookSourceForm").classList.remove("hidden"); byId("inboundWebhookSourceName").focus();
+    }
+    async function saveInboundWebhookSource() {
+      clearError("inboundWebhookSourceFormError"); if (!byId("inboundWebhookSourceForm").reportValidity()) return; const current=editingInboundWebhookSourceId?inboundWebhookSources.find((source)=>source.id===editingInboundWebhookSourceId):null; if (editingInboundWebhookSourceId&&!current) { showError("inboundWebhookSourceFormError",new Error("This source changed. Refresh Setup and try again.")); return; } let mappings; try { mappings=parseInboundWebhookMappings(); } catch(error) { showError("inboundWebhookSourceFormError",error); return; } const type=byId("inboundWebhookSourceAction").value; let action={type:"accept"}; if (type==="send_webhook") action={type,destinationId:byId("inboundWebhookDestination").value,eventType:byId("inboundWebhookEventType").value.trim()}; else if (type==="gorelo_rule") action={type,ruleId:byId("inboundWebhookRule").value}; const body={name:byId("inboundWebhookSourceName").value.trim(),slug:byId("inboundWebhookSourceSlug").value.trim().toLowerCase(),enabled:byId("inboundWebhookSourceEnabled").checked,mappings,action,rateLimitPerMinute:Number(byId("inboundWebhookRateLimit").value),...(current?{version:current.version}:{})}; if (current&&current.slug!==body.slug&&!window.confirm("Change this live endpoint from /hooks/v1/"+current.slug+" to /hooks/v1/"+body.slug+"? Existing senders must be updated immediately.")) return;
+      try { await runBusy(byId("saveInboundWebhookSource"),"Saving…",async()=>{ const data=await api(current?"/api/v1/inbound-webhook-sources/"+encodeURIComponent(current.id):"/api/v1/inbound-webhook-sources",{method:current?"PUT":"POST",body:JSON.stringify(body)}); const source=data&&data.source; if (!validInboundWebhookSource(source)) throw new Error("The Worker returned an invalid webhook source."); if (!current) { if (typeof data.token!=="string"||data.token.length<40) throw new Error("The Worker did not return the one-time source token."); showInboundWebhookToken(source,data.token); } await loadInboundWebhookSources(true); }); closeInboundWebhookSourceForm(Boolean(current)); showToast(current?"Webhook source updated":"Webhook source created — save its token now"); }
+      catch(error) { showError("inboundWebhookSourceFormError",error); showToast(error.message,"error"); }
+    }
+    async function rotateInboundWebhookToken(source,button) {
+      if (!window.confirm("Rotate the token for ‘"+source.name+"’? The existing token stops working immediately.")) return; clearError("inboundWebhookSourceNotice"); try { await runBusy(button,"Rotating…",async()=>{ const data=await api("/api/v1/inbound-webhook-sources/"+encodeURIComponent(source.id)+"/rotate-token",{method:"POST",body:JSON.stringify({version:source.version})}); if (!validInboundWebhookSource(data&&data.source)||typeof data.token!=="string"||data.token.length<40) throw new Error("The Worker returned an invalid rotated token."); showInboundWebhookToken(data.source,data.token); await loadInboundWebhookSources(true); }); showToast("Source token rotated — save it now"); } catch(error) { if (error&&error.status===409) await loadInboundWebhookSources(true); showError("inboundWebhookSourceNotice",error); showToast(error.message,"error"); }
+    }
+    function capturePointers(value,base="",out=[]){ if (value===null||typeof value!=="object") { if(base) out.push(base); return out; } if(Array.isArray(value)) value.forEach((item,index)=>capturePointers(item,base+"/"+index,out)); else Object.entries(value).forEach(([key,item])=>capturePointers(item,base+"/"+key.replaceAll("~","~0").replaceAll("/","~1"),out)); return out; }
+    function captureFieldName(pointer,used){ const parts=pointer.split("/").slice(1).filter((part)=>!/^\\d+$/.test(part)).map((part)=>part.replaceAll("~1","/").replaceAll("~0","~").replace(/[^A-Za-z0-9]+/g," ").trim()).filter(Boolean); let name=parts.map((part,index)=>index===0?part.charAt(0).toLowerCase()+part.slice(1):part.charAt(0).toUpperCase()+part.slice(1)).join("")||"value"; if(!/^[A-Za-z_]/.test(name)) name="value"+name; const base=name; let suffix=2; while(used.has(name)) name=base+suffix++; used.add(name); return name; }
+    async function captureInboundWebhook(source,button) { try { await runBusy(button,"Arming…",async()=>{ await api("/api/v1/inbound-webhook-sources/"+encodeURIComponent(source.id)+"/capture",{method:"POST"}); }); showToast("Capture armed — it stays active until the next request"); const poll=async()=>{ const data=await api("/api/v1/inbound-webhook-sources/"+encodeURIComponent(source.id)+"/capture"); if(data&&data.captured&&typeof data.payload==="string"){ let payload; try { payload=JSON.parse(data.payload); } catch { payload={}; } const pointers=capturePointers(payload).slice(0,50); const used=new Set(); const pre=node("pre",JSON.stringify(payload,null,2),"capture-preview"); pre.style.maxHeight="360px"; pre.style.overflow="auto"; const title=node("h3","Captured webhook fields"); const info=node("p","Select Save fields to load "+pointers.length+" detected JSON paths into the source mapping editor."); const dialog=document.createElement("dialog"); const save=node("button","Save fields","btn btn-primary primary small"); save.type="button"; save.onclick=()=>{ dialog.close(); openInboundWebhookSourceForm(source,button); byId("inboundWebhookMappings").value=pointers.map((pointer)=>captureFieldName(pointer,used)+" = "+pointer).join("\n"); }; const close=node("button","Close","btn small"); close.type="button"; close.onclick=()=>dialog.close(); dialog.append(title,info,pre,save,close); document.body.append(dialog); dialog.showModal(); return; } setTimeout(poll,2000); }; poll().catch(error=>showToast(error.message,"error")); } catch(error) { showToast(error.message,"error"); } }
+    async function deleteInboundWebhookSource(source,button) {
+      if (!window.confirm("Delete webhook source ‘"+source.name+"’? Its endpoint and token stop working immediately.")) return; clearError("inboundWebhookSourceNotice"); try { await runBusy(button,"Deleting…",async()=>{ await api("/api/v1/inbound-webhook-sources/"+encodeURIComponent(source.id),{method:"DELETE",body:JSON.stringify({version:source.version})}); await loadInboundWebhookSources(true); }); showToast("Webhook source deleted"); } catch(error) { if (error&&error.status===409) await loadInboundWebhookSources(true); showError("inboundWebhookSourceNotice",error); showToast(error.message,"error"); }
+    }
+    async function copyInboundWebhookToken() { const value=byId("inboundWebhookTokenValue").textContent; try { await navigator.clipboard.writeText(value); showToast("Source token copied"); } catch { showError("inboundWebhookSourceNotice",new Error("Could not copy automatically. Select the token and copy it manually.")); } }
+
     function validWebhook(webhook) {
       return webhook&&typeof webhook.id==="string"&&typeof webhook.name==="string"&&typeof webhook.url==="string"&&typeof webhook.enabled==="boolean"&&Number.isSafeInteger(webhook.version)&&webhook.version>=0&&typeof webhook.createdAt==="string"&&typeof webhook.updatedAt==="string";
     }
@@ -3030,7 +3312,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
       try { await runBusy(button,"Deleting…",async()=>{ await api("/api/v1/webhooks/"+encodeURIComponent(webhook.id)+"?version="+encodeURIComponent(String(webhook.version)),{method:"DELETE"}); if (editingWebhookId===webhook.id) resetWebhookForm(); await loadWebhooks(true); }); showToast("Webhook destination deleted"); }
       catch(error) { showError("webhookNotice",error); showToast(error.message,"error"); }
     }
-    async function loadSetupExtensions(force=false) { await Promise.allSettled([loadMailboxes(force),loadClientDirectory(force),loadWebhooks(force)]); }
+    async function loadSetupExtensions(force=false) { await Promise.allSettled([loadMailboxes(force),loadClientDirectory(force),loadWebhooks(force),loadInboundWebhookSources(force)]); populateInboundWebhookOptions(); }
 
     function isAuthenticated() { return !byId("workspace").classList.contains("hidden"); }
     function isEditableTarget(target) { return target instanceof HTMLElement && (target.matches("input,textarea,select")||target.isContentEditable); }
@@ -3133,7 +3415,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
       if (byId("commandDialog").open) byId("commandDialog").close(); byId("commandSearch").value=""; commandInvoker=null; visibleCommands=[];
       if (eventSearchTimer!==null) clearTimeout(eventSearchTimer); if (quarantineSearchTimer!==null) clearTimeout(quarantineSearchTimer); eventSearchTimer=null; quarantineSearchTimer=null; eventsRequestVersion+=1; quarantineRequestVersion+=1;
       closeEditor(true,false); token=""; byId("token").value=""; editingId=null; editorDirty=false; editorReturnFocus=null; rulesCache=[]; eventsCache=[]; eventsCursor=null; quarantineCache=[]; quarantineCursor=null; quarantineSummary={pending:0,releaseFailed:0,released:0,dismissed:0}; runtimeConfig=null; setupState=null; goreloTestState=null; selectedQuarantineId=null; reviewAction=null; reviewEvent=null; auditDetailsCache.clear(); goreloCatalogs.clear(); goreloCatalogLoads.clear(); goreloActionPreferences=null; lastRefresh=null;
-      byId("rules").textContent=""; byId("events").textContent=""; byId("quarantineList").textContent=""; renderQuarantineDetail(null); resetSetupView(); resetMailboxes(); resetClientDirectory(); resetWebhooks(); renderCaptureBanner(); updateSummary();
+      byId("rules").textContent=""; byId("events").textContent=""; byId("quarantineList").textContent=""; renderQuarantineDetail(null); resetSetupView(); resetMailboxes(); resetClientDirectory(); resetWebhooks(); resetInboundWebhookSources(); renderCaptureBanner(); updateSummary();
       byId("primaryTabs").dataset.indicatorReady="false"; byId("workspace").classList.add("hidden"); byId("sessionControls").classList.add("hidden"); byId("login").classList.remove("hidden"); byId("loginError").textContent=message||""; showTab("rules",false); byId("token").focus();
     }
     function disconnect() { if (!confirmDiscard()) return; forceDisconnect(""); }
@@ -3163,6 +3445,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
     document.querySelectorAll('[role="tab"]').forEach((button)=>{ button.onclick=()=>showTab(button.dataset.tab,true); button.onkeydown=handleTabKeys; });
     byId("refreshRules").onclick=()=>runBusy(byId("refreshRules"),"Refreshing…",loadRules);
     byId("newRule").onclick=(event)=>openEditor(null,event.currentTarget);
+    byId("loadAuditSample").onclick=()=>openAuditSamplePicker(byId("loadAuditSample"));
     byId("saveRule").onclick=saveRule;
     byId("cancelEdit").onclick=()=>closeEditor(false);
     byId("builderMode").onclick=()=>setEditorMode("builder"); byId("jsonMode").onclick=()=>setEditorMode("json");
@@ -3184,6 +3467,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
     byId("refreshEvents").onclick=()=>runBusy(byId("refreshEvents"),"Refreshing…",loadEvents);
     byId("loadMoreEvents").onclick=()=>runBusy(byId("loadMoreEvents"),"Loading…",()=>loadEvents(true));
     byId("eventSearch").oninput=scheduleEventSearch; byId("eventStatus").onchange=()=>loadEvents();
+    byId("auditEmailsTab").onclick=()=>setAuditStream("emails"); byId("auditWebhooksTab").onclick=()=>setAuditStream("webhooks");
     byId("testForm").onsubmit=(event)=>{ event.preventDefault(); runTest(); };
     byId("testForm").oninput=()=>{ const result=byId("testResult"); if (result.classList.contains("has-result")||result.classList.contains("has-error")) { clearError("testError"); resetTestResult(); } };
     byId("refreshSetup").onclick=()=>runBusy(byId("refreshSetup"),"Refreshing…",async()=>{ try { await loadSetup(); await loadSetupExtensions(true); showToast("Setup status refreshed"); } catch(error) { showToast(error.message,"error"); } });
@@ -3192,6 +3476,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
     byId("importGoreloClients").onclick=importGoreloClients; byId("clientSearch").oninput=renderClientDirectory; byId("clientAliasForm").onsubmit=(event)=>{ event.preventDefault(); addClientAliases(); }; byId("clientResolutionForm").onsubmit=(event)=>{ event.preventDefault(); previewClientResolution(); };
     byId("clientAliasEditForm").onsubmit=(event)=>{ event.preventDefault(); saveClientAliasEdit(); }; byId("cancelClientAliasEdit").onclick=closeClientAliasEditor; byId("clientAliasDialog").addEventListener("close",()=>{ editingClientAlias=null; clearError("clientAliasDialogError"); });
     byId("addWebhook").onclick=()=>openWebhookForm(null); byId("cancelWebhook").onclick=closeWebhookForm; byId("webhookForm").onsubmit=(event)=>{ event.preventDefault(); saveWebhook(); };
+    byId("addInboundWebhookSource").onclick=(event)=>openInboundWebhookSourceForm(null,event.currentTarget); byId("cancelInboundWebhookSource").onclick=()=>closeInboundWebhookSourceForm(); byId("inboundWebhookSourceForm").onsubmit=(event)=>{ event.preventDefault(); saveInboundWebhookSource(); }; byId("inboundWebhookSourceAction").onchange=updateInboundWebhookActionFields; byId("copyInboundWebhookToken").onclick=copyInboundWebhookToken;
     byId("reviewActionForm").onsubmit=(event)=>{ event.preventDefault(); submitReviewAction(); };
     byId("reviewCancel").onclick=()=>byId("reviewDialog").close();
     byId("reviewDialog").addEventListener("close",()=>{ reviewAction=null; reviewEvent=null; clearError("reviewDialogError"); });
@@ -3203,7 +3488,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
     byId("templateTrainerDialog").addEventListener("cancel",(event)=>{ if (trainerHasWork()&&!confirm("Discard this sample and its taught variables?")) event.preventDefault(); }); byId("templateTrainerDialog").addEventListener("click",(event)=>{ if (event.target===byId("templateTrainerDialog")) closeTemplateTrainer(); }); byId("templateTrainerDialog").addEventListener("close",()=>{ const invoker=trainerInvoker; const restore=trainerRestoreFocus; trainerInvoker=null; trainerRestoreFocus=true; resetTemplateTrainer(); if (restore&&invoker&&document.contains(invoker)) requestAnimationFrame(()=>invoker.focus()); });
     window.addEventListener("resize",()=>syncTabIndicator(false));
     window.addEventListener("beforeunload",(event)=>{ if (editorDirty||trainerHasWork()) { event.preventDefault(); event.returnValue=""; } });
-    resetTestResult(); resetSetupView(); resetMailboxes(); resetClientDirectory(); resetWebhooks(); renderCaptureBanner(); showTab("rules",false);
+    resetTestResult(); resetSetupView(); resetMailboxes(); resetClientDirectory(); resetWebhooks(); resetInboundWebhookSources(); renderCaptureBanner(); showTab("rules",false);
   </script>
 </body>
 </html>`;

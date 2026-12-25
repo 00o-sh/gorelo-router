@@ -793,6 +793,61 @@ describe("Gorelo response safety", () => {
     ).rejects.toMatchObject({ code: "invalid_response" });
   });
 
+  it("normalizes Gorelo's unassigned asset relationship sentinels", async () => {
+    await expect(
+      client(async () =>
+        json(
+          page([
+            {
+              id: CANONICAL_GUID,
+              name: "Unassigned agent",
+              clientId: -1,
+              clientLocationId: 0,
+            },
+          ]),
+        ),
+      ).listAgentAssets(),
+    ).resolves.toMatchObject({ data: [{ clientId: null, locationId: null }] });
+  });
+
+  it("normalizes unassigned contact relationships", async () => {
+    await expect(
+      client(async () =>
+        json(
+          page([
+            {
+              id: 30811,
+              firstName: "Carolyn",
+              lastName: "Gellert",
+              primaryEmail: "carolyn.gellert@mhcs.com.au",
+              clientId: 5960,
+              clientLocationId: -1,
+            },
+          ]),
+        ),
+      ).listContacts({ clientId: 5960 }),
+    ).resolves.toMatchObject({ data: [{ clientId: 5960, locationId: null }] });
+  });
+
+  it("accepts Gorelo contacts with bounded long aliases", async () => {
+    await expect(
+      client(async () =>
+        json(
+          page([
+            {
+              id: 30811,
+              firstName: "Carolyn",
+              lastName: "Gellert",
+              primaryEmail: "carolyn.gellert@mhcs.com.au",
+              clientId: 5960,
+              alias: "x".repeat(2048),
+            },
+          ]),
+        ),
+      ).listContacts({ clientId: 5960 }),
+    ).resolves.toMatchObject({ data: [{ id: 30811, clientId: 5960 }] });
+  });
+
   it.each([
     { description: "a braced Guid", id: `{${CANONICAL_GUID}}`, clientId: 0 },
     {
@@ -801,9 +856,9 @@ describe("Gorelo response safety", () => {
       clientId: 0,
     },
     {
-      description: "a negative client relationship",
+      description: "an invalid negative client relationship",
       id: CANONICAL_GUID,
-      clientId: -1,
+      clientId: -2,
     },
   ])(
     "rejects an agent response containing $description",

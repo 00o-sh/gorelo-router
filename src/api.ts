@@ -27,7 +27,7 @@ import {
 } from "./client-directory";
 import { getDelivery, listDeliveries } from "./delivery-repository";
 import { DELIVERY_STATES, type DeliveryState } from "./delivery-types";
-import { inspectArchivedContent } from "./mime";
+import { extractEmailFacts, inspectArchivedContent } from "./mime";
 import {
   createGoreloMailbox,
   deleteGoreloMailbox,
@@ -57,6 +57,22 @@ import {
   assertGoreloEntityResolutionCatalog,
   prepareGoreloAction,
 } from "./gorelo-action";
+import type {
+  GoreloCreateAlertRequest,
+  GoreloCreateTicketRequest,
+} from "./gorelo";
+import {
+  createInboundWebhookSource,
+  deleteInboundWebhookSource,
+  handleInboundWebhook,
+  InboundWebhookError,
+  inboundWebhookSourceInputSchema,
+  inboundWebhookSourceUpdateSchema,
+  listInboundWebhookSources,
+  rotateInboundWebhookSourceToken,
+  updateInboundWebhookSource,
+  type InboundWebhookSourceInput,
+} from "./inbound-webhook";
 import { adminThemeResponse } from "./theme";
 import {
   getGoreloCatalog,
@@ -93,6 +109,7 @@ import {
   validateRuleAction,
 } from "./rules";
 import { assessSpam } from "./spam";
+import { executeGoreloDelivery } from "./gorelo-delivery";
 import { buildSetupStatus } from "./setup";
 import type {
   EmailFacts,
@@ -237,6 +254,61 @@ const webhookUpdateSchema = webhookCreateSchema
   .extend({ version: z.number().int().positive() })
   .strict();
 
+const inboundWebhookDeleteSchema = z
+  .object({ version: z.number().int().positive() })
+  .strict();
+
+async function validateInboundWebhookSourceAction(
+  env: Env,
+  config: RuntimeConfig,
+  input: InboundWebhookSourceInput,
+): Promise<void> {
+  if (input.action.type === "accept") return;
+  if (input.action.type === "send_webhook") {
+    if (!webhookCapability(config).configured) {
+      throw new HttpError(
+        400,
+        "Signed outbound webhook delivery is not configured",
+      );
+    }
+    const destination = await getWebhookDestination(
+      env.DB,
+      input.action.destinationId,
+    );
+    if (!destination?.enabled) {
+      throw new HttpError(
+        400,
+        "The selected outbound webhook destination is unavailable",
+      );
+    }
+    return;
+  }
+  if (!config.goreloApiConfigured) {
+    throw new HttpError(400, "The Gorelo API is not configured");
+  }
+  const rule = await getRule(env.DB, input.action.ruleId);
+  if (
+    !rule ||
+    (rule.action.type !== "create_ticket" &&
+      rule.action.type !== "create_alert")
+  ) {
+    throw new HttpError(
+      400,
+      "The selected rule must contain a Gorelo ticket or alert action",
+    );
+  }
+  const mapped = new Set(input.mappings.map((mapping) => mapping.key));
+  const missing = rule.action.fields
+    .filter((field) => field.source !== "literal" && !mapped.has(field.key))
+    .map((field) => field.key);
+  if (missing.length > 0) {
+    throw new HttpError(
+      400,
+      `Add JSON Pointer mappings for the Gorelo action fields: ${missing.join(", ")}`,
+    );
+  }
+}
+
 const safeMailboxNameSchema = z
   .string()
   .trim()
@@ -367,7 +439,12 @@ function json(
   });
 }
 
-function problem(status: number, title: string, details?: unknown): Response {
+function problem(
+  status: number,
+  title: string,
+  details?: unknown,
+  extraHeaders?: HeadersInit,
+): Response {
   return json(
     {
       error: {
@@ -377,6 +454,7 @@ function problem(status: number, title: string, details?: unknown): Response {
       },
     },
     status,
+    extraHeaders,
   );
 }
 
@@ -823,17 +901,93 @@ async function enabledWebhookRuleReferenceCount(
   try {
     const row = await db
       .prepare(
-        `SELECT COUNT(*) AS count
-           FROM rules
-          WHERE enabled = 1
-            AND json_extract(action_json, '$.type') = 'forward_webhook'
-            AND json_extract(action_json, '$.webhookDestinationId') = ?`,
+        `SELECT
+           (SELECT COUNT(*) FROM rules
+             WHERE enabled = 1
+               AND json_extract(action_json, '$.type') = 'forward_webhook'
+               AND json_extract(action_json, '$.webhookDestinationId') = ?)
+           +
+           (SELECT COUNT(*) FROM inbound_webhook_sources
+             WHERE json_extract(action_json, '$.type') = 'send_webhook'
+               AND json_extract(action_json, '$.destinationId') = ?)
+             AS count`,
       )
-      .bind(destinationId)
+      .bind(destinationId, destinationId)
       .first<{ count: number }>();
     return Number(row?.count ?? 0);
   } catch {
     return 0;
+  }
+}
+
+async function inboundWebhookRuleReferenceCount(
+  db: D1Database,
+  ruleId: string,
+): Promise<number> {
+  try {
+    const row = await db
+      .prepare(
+        `SELECT COUNT(*) AS count
+           FROM inbound_webhook_sources
+          WHERE json_extract(action_json, '$.type') = 'gorelo_rule'
+            AND json_extract(action_json, '$.ruleId') = ?`,
+      )
+      .bind(ruleId)
+      .first<{ count: number }>();
+    return Number(row?.count ?? 0);
+  } catch {
+    return 0;
+  }
+}
+
+async function validateInboundWebhookRuleTemplateUpdate(
+  db: D1Database,
+  ruleId: string,
+  action: RuleAction,
+): Promise<void> {
+  const references = await db
+    .prepare(
+      `SELECT mappings_json
+         FROM inbound_webhook_sources
+        WHERE json_extract(action_json, '$.type') = 'gorelo_rule'
+          AND json_extract(action_json, '$.ruleId') = ?`,
+    )
+    .bind(ruleId)
+    .all<{ mappings_json: string }>();
+  if (references.results.length === 0) return;
+  if (action.type !== "create_ticket" && action.type !== "create_alert") {
+    throw new HttpError(
+      409,
+      "Repoint inbound webhook sources before changing this Gorelo action template",
+    );
+  }
+  const requiredKeys = action.fields
+    .filter((field) => field.source !== "literal")
+    .map((field) => field.key);
+  for (const reference of references.results) {
+    let mapped = new Set<string>();
+    try {
+      const mappings = JSON.parse(reference.mappings_json) as unknown;
+      if (Array.isArray(mappings)) {
+        mapped = new Set(
+          mappings.flatMap((mapping) =>
+            typeof mapping === "object" &&
+            mapping !== null &&
+            typeof (mapping as { key?: unknown }).key === "string"
+              ? [(mapping as { key: string }).key]
+              : [],
+          ),
+        );
+      }
+    } catch {
+      // A malformed persisted mapping is handled as missing and blocks drift.
+    }
+    if (requiredKeys.some((key) => !mapped.has(key))) {
+      throw new HttpError(
+        409,
+        "Update the referenced inbound webhook source mappings before changing this Gorelo action template",
+      );
+    }
   }
 }
 
@@ -1130,6 +1284,7 @@ async function handleProtectedApi(
     return json({
       runtime: {
         spamAction: config.spamAction,
+        defaultAction: config.defaultAction,
         spamThreshold: config.spamThreshold,
         quarantineMode: config.quarantineMode,
         archiveMode: config.archiveMode,
@@ -1566,6 +1721,152 @@ async function handleProtectedApi(
     });
   }
 
+  if (url.pathname === "/api/v1/inbound-webhook-sources") {
+    if (request.method === "GET") {
+      return json({ sources: await listInboundWebhookSources(env.DB) });
+    }
+    if (request.method === "POST") {
+      const input = inboundWebhookSourceInputSchema.parse(
+        await readJson(request),
+      );
+      await validateInboundWebhookSourceAction(env, config, input);
+      try {
+        const created = await createInboundWebhookSource(env.DB, input);
+        return json(created, 201);
+      } catch (error) {
+        if (isUniqueConstraintError(error, "inbound_webhook_sources")) {
+          throw new HttpError(
+            409,
+            "A webhook source with that name or path already exists",
+          );
+        }
+        throw error;
+      }
+    }
+    return problem(405, "Method not allowed");
+  }
+
+  const inboundWebhookSourceMatch = url.pathname.match(
+    /^\/api\/v1\/inbound-webhook-sources\/([^/]+)$/,
+  );
+  if (inboundWebhookSourceMatch) {
+    const id = safeResourceId(
+      decodeURIComponent(inboundWebhookSourceMatch[1]!),
+      "webhook source ID",
+    );
+    if (request.method === "PUT") {
+      const input = inboundWebhookSourceUpdateSchema.parse(
+        await readJson(request),
+      );
+      await validateInboundWebhookSourceAction(env, config, input);
+      try {
+        const result = await updateInboundWebhookSource(env.DB, id, input);
+        if (result === null) return problem(404, "Webhook source not found");
+        if (result === "conflict") {
+          return problem(
+            409,
+            "The webhook source changed; refresh before trying again",
+          );
+        }
+        return json({ source: result });
+      } catch (error) {
+        if (isUniqueConstraintError(error, "inbound_webhook_sources")) {
+          throw new HttpError(
+            409,
+            "A webhook source with that name or path already exists",
+          );
+        }
+        throw error;
+      }
+    }
+    if (request.method === "DELETE") {
+      const input = inboundWebhookDeleteSchema.parse(await readJson(request));
+      const result = await deleteInboundWebhookSource(
+        env.DB,
+        id,
+        input.version,
+      );
+      if (result === "not_found")
+        return problem(404, "Webhook source not found");
+      if (result === "conflict") {
+        return problem(
+          409,
+          "The webhook source changed; refresh before trying again",
+        );
+      }
+      return new Response(null, { status: 204 });
+    }
+    return problem(405, "Method not allowed");
+  }
+
+  const inboundWebhookCaptureMatch = url.pathname.match(
+    /^\/api\/v1\/inbound-webhook-sources\/([^/]+)\/capture$/,
+  );
+  if (inboundWebhookCaptureMatch) {
+    const id = safeResourceId(
+      decodeURIComponent(inboundWebhookCaptureMatch[1]!),
+      "webhook source ID",
+    );
+    if (request.method === "POST") {
+      const source = await env.DB.prepare(
+        "SELECT id FROM inbound_webhook_sources WHERE id = ?",
+      )
+        .bind(id)
+        .first();
+      if (!source) return problem(404, "Webhook source not found");
+      await env.DB.prepare(
+        "UPDATE inbound_webhook_sources SET capture_requested_at = ?, capture_expires_at = NULL, capture_object_key = NULL WHERE id = ?",
+      )
+        .bind(new Date().toISOString(), id)
+        .run();
+      return json({ armed: true });
+    }
+    if (request.method === "GET") {
+      const row = await env.DB.prepare(
+        "SELECT capture_object_key, capture_expires_at FROM inbound_webhook_sources WHERE id = ?",
+      )
+        .bind(id)
+        .first<{
+          capture_object_key: string | null;
+          capture_expires_at: string | null;
+        }>();
+      if (!row) return problem(404, "Webhook source not found");
+      if (!row.capture_object_key || !env.MESSAGE_ARCHIVE)
+        return json({ captured: false, expiresAt: row.capture_expires_at });
+      const object = await env.MESSAGE_ARCHIVE.get(row.capture_object_key);
+      return json({
+        captured: true,
+        payload: object ? await object.text() : null,
+      });
+    }
+    return problem(405, "Method not allowed");
+  }
+
+  const inboundWebhookRotateMatch = url.pathname.match(
+    /^\/api\/v1\/inbound-webhook-sources\/([^/]+)\/rotate-token$/,
+  );
+  if (inboundWebhookRotateMatch) {
+    if (request.method !== "POST") return problem(405, "Method not allowed");
+    const id = safeResourceId(
+      decodeURIComponent(inboundWebhookRotateMatch[1]!),
+      "webhook source ID",
+    );
+    const input = inboundWebhookDeleteSchema.parse(await readJson(request));
+    const result = await rotateInboundWebhookSourceToken(
+      env.DB,
+      id,
+      input.version,
+    );
+    if (result === null) return problem(404, "Webhook source not found");
+    if (result === "conflict") {
+      return problem(
+        409,
+        "The webhook source changed; refresh before trying again",
+      );
+    }
+    return json(result);
+  }
+
   const goreloCatalogMatch = url.pathname.match(
     /^\/api\/v1\/integrations\/gorelo\/catalogs\/([^/]+)$/,
   );
@@ -1648,7 +1949,7 @@ async function handleProtectedApi(
       ) {
         throw new HttpError(
           409,
-          "Disable or repoint enabled webhook rules before disabling this destination",
+          "Repoint webhook rules and inbound sources before disabling this destination",
         );
       }
       let result;
@@ -1690,7 +1991,7 @@ async function handleProtectedApi(
       if ((await enabledWebhookRuleReferenceCount(env.DB, id)) > 0) {
         throw new HttpError(
           409,
-          "Disable or repoint enabled webhook rules before deleting this destination",
+          "Repoint webhook rules and inbound sources before deleting this destination",
         );
       }
       const result = await deleteWebhookDestination(env.DB, id, version);
@@ -1772,6 +2073,7 @@ async function handleProtectedApi(
     }
     if (request.method === "PUT") {
       const input = ruleInputSchema.parse(await readJson(request));
+      await validateInboundWebhookRuleTemplateUpdate(env.DB, id, input.action);
       await validatePersistedRuleAction(env, input.action, config);
       let rule;
       try {
@@ -1788,6 +2090,12 @@ async function handleProtectedApi(
       return rule ? json({ rule }) : problem(404, "Rule not found");
     }
     if (request.method === "DELETE") {
+      if ((await inboundWebhookRuleReferenceCount(env.DB, id)) > 0) {
+        throw new HttpError(
+          409,
+          "Repoint inbound webhook sources before deleting this Gorelo action template",
+        );
+      }
       return (await deleteRule(env.DB, id))
         ? new Response(null, { status: 204 })
         : problem(404, "Rule not found");
@@ -1834,6 +2142,105 @@ async function handleProtectedApi(
     return json(await trainingSampleForEvent(env, config, event));
   }
 
+  const eventRecheckMatch = url.pathname.match(
+    /^\/api\/v1\/events\/([^/]+)\/recheck$/,
+  );
+  if (eventRecheckMatch) {
+    if (request.method !== "POST") return problem(405, "Method not allowed");
+    const eventId = decodeURIComponent(eventRecheckMatch[1]!);
+    const event = await getEvent(env.DB, eventId);
+    if (!event) return problem(404, "Processing event not found");
+    if (event.ingress?.type === "webhook") {
+      throw new HttpError(409, "Webhook events must be rechecked from their webhook source");
+    }
+    const audit = event.audit;
+    const input = dryRunEmailSchema.parse({
+      from: event.envelopeFrom,
+      to: event.envelopeTo,
+      subject: event.subject,
+      bodyText: audit?.bodyPreview ?? "",
+      attachmentNames: (audit?.attachments ?? []).map((item) => item.filename),
+      rawSize: event.rawSize,
+      headers: audit?.headers ?? {},
+    });
+    const [rules, mailboxDirectory] = await Promise.all([
+      listRules(env.DB),
+      goreloMailboxDirectory(env, config),
+    ]);
+    const facts = dryRunFacts(input, config.maxBodyCharacters);
+    const spam = assessSpam(facts, config);
+    const decision = decide({ ...facts, spam }, rules, config, mailboxDirectory);
+    // Prepare API-only Gorelo actions during recheck as a non-mutating
+    // diagnostic.  This deliberately builds the same bounded request used by
+    // delivery, but never sends it, so operators can see the extracted client
+    // identity and the exact resolution failure before processing.
+    const goreloPreparation = decision.gorelo
+      ? await prepareGoreloAction(env.DB, facts, decision.gorelo.action, {
+          loadCatalog: (kind, options) =>
+            getGoreloCatalog(env, config, kind, options),
+        })
+      : undefined;
+    return json({
+      eventId,
+      rulesetEvaluatedAt: new Date().toISOString(),
+      rulesConsidered: rules.map((rule) => ({
+        id: rule.id,
+        name: rule.name,
+        enabled: rule.enabled,
+        priority: rule.priority,
+        updatedAt: rule.updatedAt,
+      })),
+      factsUsed: {
+        envelopeFrom: facts.envelopeFrom,
+        envelopeTo: facts.envelopeTo,
+        fromDomain: facts.fromDomain,
+        subject: facts.subject,
+        bodyPreviewCharacters: facts.bodyText.length,
+      },
+      historical: {
+        decision: event.decision,
+        status: event.status,
+        spamScore: event.spamScore,
+        spamReasons: event.spamReasons,
+        matchedRuleId: event.matchedRuleId,
+        matchedRuleName: event.matchedRuleName,
+        destination: event.destination,
+      },
+      current: {
+        decision: decision.type,
+        reason: decision.reason,
+        spamScore: decision.spam.score,
+        spamReasons: decision.spam.reasons,
+        matchedRuleId: decision.matchedRuleId,
+        matchedRuleName: decision.matchedRuleName,
+        destination: decision.destination,
+      },
+      ...(goreloPreparation
+        ? {
+            goreloPreparation: {
+              actionType: goreloPreparation.actionType,
+              preflightError: goreloPreparation.preflightError,
+              clientIdentityField:
+                decision.gorelo?.action.clientIdentityField ?? null,
+              clientIdentityValue: (() => {
+                const field = decision.gorelo?.action.clientIdentityField;
+                const variables = goreloPreparation.data.variables as Readonly<Record<string, unknown>>;
+                return field ? String(variables[field] ?? "") : "";
+              })(),
+              // This data is intentionally credential-free and bounded by the
+              // action preparation layer. It includes only extracted values
+              // and public Gorelo record metadata needed for review.
+              data: goreloPreparation.data,
+            },
+          }
+        : {}),
+      limitations: [
+        ...(audit?.bodyTruncated ? ["The retained body preview was truncated"] : []),
+        "This is a simulation only; no message was forwarded, stored, or sent to Gorelo",
+      ],
+    });
+  }
+
   const eventRawMatch = url.pathname.match(/^\/api\/v1\/events\/([^/]+)\/raw$/);
   if (eventRawMatch) {
     if (request.method !== "GET") return problem(405, "Method not allowed");
@@ -1857,8 +2264,11 @@ async function handleProtectedApi(
     const body = await verifiedArchivedArrayBuffer(archived, storage.sha256);
     return new Response(body, {
       headers: {
-        "content-type": "message/rfc822",
-        "content-disposition": `attachment; filename="message-${eventId.replace(/[^a-z0-9-]/gi, "").slice(0, 80) || "event"}.eml"`,
+        "content-type":
+          event.ingress?.type === "webhook"
+            ? "application/json"
+            : "message/rfc822",
+        "content-disposition": `attachment; filename="message-${eventId.replace(/[^a-z0-9-]/gi, "").slice(0, 80) || "event"}.${event.ingress?.type === "webhook" ? "json" : "eml"}"`,
         "content-length": String(body.byteLength),
         "cache-control": "no-store",
         "content-security-policy": "default-src 'none'; sandbox",
@@ -1951,6 +2361,122 @@ async function handleProtectedApi(
         "referrer-policy": "no-referrer",
       },
     });
+  }
+
+  // Reprocess a held email using the current ruleset. This intentionally
+  // supports the safe, primary forwarding action; API actions remain
+  // available through normal inbound processing and are never guessed here.
+  const quarantineReprocessMatch = url.pathname.match(
+    /^\/api\/v1\/quarantine\/([^/]+)\/reprocess$/,
+  );
+  if (quarantineReprocessMatch) {
+    if (request.method !== "POST") return problem(405, "Method not allowed");
+    const eventId = decodeURIComponent(quarantineReprocessMatch[1]!);
+    const input = releaseRequestSchema.parse(await readJson(request));
+    const actor = reviewActor(request);
+    if (!env.MESSAGE_ARCHIVE) {
+      throw new HttpError(503, "Reprocessing requires retained message storage");
+    }
+    const sourceEvent = await getEvent(env.DB, eventId);
+    if (!sourceEvent?.quarantine) throw new HttpError(404, "Quarantined message not found");
+    const storage = await getQuarantineStorage(env.DB, eventId);
+    if (!storage?.objectKey) throw new HttpError(409, "This quarantine item has no retained original");
+    if (Date.parse(storage.expiresAt) <= Date.now()) throw new HttpError(410, "The quarantine retention period has expired");
+    const [rules, mailboxDirectory] = await Promise.all([listRules(env.DB), goreloMailboxDirectory(env, config)]);
+    // Match against the retained MIME, not the bounded audit preview. The
+    // preview can truncate body values and omits attachment content, which
+    // would make a reprocess disagree with the original rule engine.
+    const archived = await readArchivedMessage(env.MESSAGE_ARCHIVE, storage.objectKey);
+    if (!archived) throw new HttpError(410, "The retained original is no longer available");
+    let raw: ArrayBuffer;
+    try {
+      raw = await verifiedArchivedArrayBuffer(archived, storage.sha256);
+    } catch (error) {
+      throw new HttpError(410, error instanceof Error ? error.message : "The retained original is invalid");
+    }
+    const facts = await extractEmailFacts({
+      from: sourceEvent.envelopeFrom,
+      to: sourceEvent.envelopeTo,
+      headers: new Headers(sourceEvent.audit?.headers ?? {}),
+      rawSize: raw.byteLength,
+      raw: new ReadableStream(),
+      forward: async () => undefined,
+      setReject: () => undefined,
+      reply: async () => undefined,
+    } as unknown as ForwardableEmailMessage, rules, config, raw, true);
+    const decision = decide({ ...facts, spam: assessSpam(facts, config) }, rules, config, mailboxDirectory);
+    const gorelo = decision.gorelo;
+    if (decision.type !== "forward" || (!decision.destination && !gorelo)) {
+      const actionType = gorelo?.action.type ?? (decision.webhook ? "forward_webhook" : decision.type);
+      throw new HttpError(422, "The current rules do not produce a processable action", { decision: decision.type, actionType, matchedRuleName: decision.matchedRuleName });
+    }
+    let preparedGorelo: Awaited<ReturnType<typeof prepareGoreloAction>> | undefined;
+    if (gorelo) {
+      preparedGorelo = await prepareGoreloAction(env.DB, facts, gorelo.action, { loadCatalog: (kind, options) => getGoreloCatalog(env, config, kind, options) });
+      if (preparedGorelo.preflightError || !preparedGorelo.request) throw new HttpError(422, "The current Gorelo action could not be prepared", { preflightError: preparedGorelo.preflightError });
+    } else if (!env.RELEASE_EMAIL || !config.releaseFromAddress) {
+      throw new HttpError(503, "The current forward action is not configured for reprocessing");
+    }
+    const processDestination = gorelo ? "gorelo-api" : decision.destination!;
+    const started = await beginQuarantineRelease(env.DB, eventId, input.version, processDestination, input.note ?? "Processed with current rules", actor);
+    if (started.status !== "updated") mutationProblem(started.status);
+    const releaseVersion = started.review.version;
+    let dispatchAccepted = false;
+    let dispatchMessageId: string | undefined;
+    try {
+      let messageId: string;
+      if (gorelo) {
+        const prepared = preparedGorelo!;
+        if (!prepared.request) throw new HttpError(422, "The current Gorelo action could not be prepared");
+        const deliveryBase = {
+          eventId,
+          actionIndex: 0,
+          data: prepared.data,
+          ...(decision.matchedRuleSnapshotId
+            ? { ruleSnapshotId: decision.matchedRuleSnapshotId }
+            : {}),
+        };
+        const execution = prepared.actionType === "create_ticket"
+          ? await executeGoreloDelivery(env, config, {
+              ...deliveryBase,
+              actionType: "create_ticket",
+              request: prepared.request as GoreloCreateTicketRequest,
+            })
+          : await executeGoreloDelivery(env, config, {
+              ...deliveryBase,
+              actionType: "create_alert",
+              request: prepared.request as GoreloCreateAlertRequest,
+            });
+        if (execution.status !== "succeeded") {
+          if (execution.status === "uncertain") await markQuarantineReleaseUncertain(env.DB, eventId, releaseVersion, "dispatch_outcome_unknown", actor);
+          else await failQuarantineRelease(env.DB, eventId, releaseVersion, "Gorelo action failed", actor);
+          throw new HttpError(502, execution.status === "uncertain" ? "Gorelo action outcome is uncertain; manual review is required" : "Gorelo action failed");
+        }
+        messageId = execution.delivery.providerId ?? ("delivery:" + execution.delivery.id);
+      } else {
+        const releasedEmail = createReleasedEmailMessage(config.releaseFromAddress!, decision.destination!, prepareReleasedMessage(raw, { from: config.releaseFromAddress!, to: decision.destination!, originalEnvelopeFrom: sourceEvent.envelopeFrom, originalEnvelopeTo: sourceEvent.envelopeTo, releaseId: eventId }));
+        const sendResult = await env.RELEASE_EMAIL!.send(releasedEmail);
+        messageId = sendResult.messageId;
+      }
+      // From this point onward the provider may have accepted the action. If
+      // the completion write fails, leave the item non-retryable as uncertain
+      // rather than moving it back to release_failed and risking a duplicate.
+      dispatchAccepted = true;
+      dispatchMessageId = messageId;
+      const completed = await completeQuarantineRelease(env.DB, eventId, releaseVersion, messageId, actor);
+      if (completed.status !== "updated") throw new Error("Audit completion conflict");
+      const event = await getEvent(env.DB, eventId);
+      return json({ event: event ? await hydratedEvent(env, config, event) : null, decision, processed: true });
+    } catch (error) {
+      try {
+        if (dispatchAccepted) {
+          await markQuarantineReleaseUncertain(env.DB, eventId, releaseVersion, "audit_completion_unknown", actor, dispatchMessageId);
+        } else {
+          await failQuarantineRelease(env.DB, eventId, releaseVersion, "Reprocessing failed", actor);
+        }
+      } catch { /* retain releasing state if transition is uncertain */ }
+      throw new HttpError(502, error instanceof Error ? error.message : "Reprocessing failed");
+    }
   }
 
   const quarantineActionMatch = url.pathname.match(
@@ -2322,6 +2848,20 @@ export async function handleFetch(
       return adminThemeResponse();
     }
 
+    const inboundWebhookMatch = url.pathname.match(
+      /^\/hooks\/v1\/([a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])?)$/,
+    );
+    if (inboundWebhookMatch) {
+      const config = loadConfig(env);
+      const result = await handleInboundWebhook(
+        request,
+        env,
+        config,
+        inboundWebhookMatch[1]!,
+      );
+      return json({ accepted: true, ...result }, result.duplicate ? 200 : 202);
+    }
+
     if (url.pathname.startsWith("/api/v1/")) {
       return await handleProtectedApi(request, env, url);
     }
@@ -2349,6 +2889,20 @@ export async function handleFetch(
     }
     if (error instanceof RuleActionError) {
       return problem(400, error.message);
+    }
+    if (error instanceof InboundWebhookError) {
+      return problem(
+        error.status,
+        error.message,
+        { code: error.code },
+        error.status === 401
+          ? { "www-authenticate": 'Bearer realm="Gorelo Router webhook"' }
+          : error.status === 429
+            ? { "retry-after": "60" }
+            : error.status === 405
+              ? { allow: "POST" }
+              : undefined,
+      );
     }
     if (error instanceof GoreloMailboxInvariantError) {
       return problem(409, error.message);

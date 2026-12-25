@@ -6,6 +6,7 @@ export function config(overrides: Partial<RuntimeConfig> = {}): RuntimeConfig {
   const quarantineAddress = "quarantine@example.com";
   return {
     defaultGoreloAddress: defaultAddress,
+    inboundEmailDomains: new Set(["alerts.example.net"]),
     quarantineAddress,
     failureForwardAddress: quarantineAddress,
     quarantineMode: "mailbox",
@@ -14,6 +15,10 @@ export function config(overrides: Partial<RuntimeConfig> = {}): RuntimeConfig {
     allowedForwardDomains: new Set(["gorelo.example"]),
     spamThreshold: 5,
     spamAction: "quarantine",
+    defaultAction: "quarantine",
+    postmarkSpamcheckEnabled: false,
+    postmarkSpamcheckUnknownSendersOnly: true,
+    postmarkSpamcheckTimeoutMs: 3_000,
     spamKeywords: [],
     trustedSenderDomains: new Set(),
     maxParseBytes: 10 * 1024 * 1024,

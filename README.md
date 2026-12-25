@@ -1,6 +1,6 @@
 # Gorelo Router
 
-A deployable Cloudflare Email Worker that filters and routes inbound mail into Gorelo, signed webhooks, or structured automation. Forwarding remains the default and preserves the original message, attachments, sender, recipients, and threading; opt-in API-only rules trade those mail semantics for structured Gorelo ticket or alert fields.
+A Docker-deployed Cloudflare Worker that routes email from one or more inbound domains and authenticated JSON webhooks into Gorelo, signed webhooks, or structured automation. Email forwarding remains the default and preserves the original message, attachments, sender, recipients, and threading; opt-in API-only routes trade those mail semantics for structured Gorelo ticket or alert fields.
 
 ![How Gorelo Router works](docs/assets/gorelo-router-overview.png)
 
@@ -13,12 +13,13 @@ data.
 
 It includes:
 
-- ordered D1 rules with `all`/`any` matching over envelope, header, size, body, attachment, and local spam-score facts;
+- ordered D1 rules with `all`/`any` matching over envelope, header, size, body, attachment, and Cloudflare spam-score facts;
+- any number of Cloudflare Email Routing catch-all domains, with recipient-domain conditions inside the shared rule engine;
 - forward, R2-backed internal hold, review-mailbox quarantine, drop, and SMTP-reject actions;
 - named Gorelo mailboxes with one persistent default, stable rule references,
   domain-or-address destination authorization, and Cloudflare's independent
   verified-destination check;
-- conservative subject-only spam scoring, initially configured for observation rather than blocking;
+- Cloudflare-provided spam scoring, exposed to rules without adding a local heuristic;
 - a responsive [Tabler](https://tabler.io/admin-template)-based dashboard at `/admin` with Rules, Quarantine, Audit, Dry run, and Setup workspaces;
 - bounded message audit detail in D1, optional raw RFC 5322 retention in private R2, and scheduled cleanup;
 - versioned quarantine release/dismiss actions with an append-only review timeline;
@@ -32,6 +33,10 @@ It includes:
   alias-resolved clients, and exact dynamic ticket associations for contacts,
   technicians, and agent assets from current Gorelo catalogs;
 - a durable outbound-delivery ledger with immutable attempt history, bounded webhook retries, and manual review for uncertain Gorelo creates;
+- authenticated inbound JSON webhook sources with one-time revocable tokens,
+  JSON Pointer mappings, idempotency, per-source rate limits, raw-payload
+  minimization, and routes to audit, Gorelo ticket/alert templates, or signed
+  outbound webhook destinations;
 - unit and integration-style Worker tests, plus documented local D1 verification.
 
 ## Forwarding by default, structured API actions by choice
@@ -54,6 +59,14 @@ Cloudflare Email Routing ──► Email Worker ──► D1 rules + audit
 ```
 
 Forwarding is the primary feature because Gorelo's structured API does not accept raw MIME or attachments. Gorelo's native forwarding route preserves mail semantics and can apply configured group, client, tag, and user metadata; see Gorelo's [custom-domain and forwarding guide](https://help.gorelo.io/custom-domain).
+
+Gorelo forwarding addresses often use a subdomain of the inbound domain (for
+example, `helpdesk@gorelo.example.com`). Cloudflare blocks native Email Routing
+forwards to any address in the same zone as the Worker, so production should
+enable the separate Cloudflare Email Sending service and configure the
+`RELEASE_EMAIL` binding plus `RELEASE_FROM_ADDRESS`. Same-zone Gorelo mail is
+then submitted through Email Sending with the original MIME and attachments;
+external destinations continue to use `message.forward()`.
 
 Create several Gorelo forwarding addresses when different alert sources need
 different metadata, then register them as named mailboxes in **Setup**. Exactly
@@ -106,7 +119,7 @@ an older concurrent refresh overwrite newer catalog data.
 ## Prerequisites
 
 - Git, Docker Engine, and Docker Compose v2. Node.js and Wrangler run inside the supplied containers; do not install them on the host.
-- A Cloudflare account with the receiving domain on Cloudflare DNS.
+- A Cloudflare account with every receiving domain on Cloudflare DNS.
 - A Gorelo ticketing forwarding address from **Settings → Email → Settings**.
 - A scoped Gorelo API key when enabling client import/catalogs or API-only ticket/alert actions. Give it read scopes for the catalogs you use and the corresponding ticket/alert write scopes.
 - A private R2 archive bucket when using internal quarantine, raw auditing, or API-only ticket/alert actions.
@@ -194,9 +207,11 @@ an ordinary `docker compose up`.
 
    - Confirm the top-level `account_id` is the intended non-placeholder account.
    - Replace `router.example.com` with the dedicated production admin hostname.
-   - Replace `*@example.com` in the top-level `addresses` list with the exact
-     apex or ingestion subdomain that should be caught and sent to this Worker,
-     for example `*@alerts.example.com`.
+   - Replace `*@example.com` in the top-level `addresses` list with one unique
+     catch-all for every apex or ingestion subdomain that should enter this
+     Worker, for example `"addresses": ["*@alerts.example.com", "*@monitoring.example.net"]`.
+     Set `INBOUND_EMAIL_DOMAINS` to the same comma-separated domain set. The
+     production preflight rejects drift between the two declarations.
    - Replace the scaffold Gorelo address in `DEFAULT_GORELO_ADDRESS`. Its exact
      domain is automatically authorized for any number of named mailboxes. Add
      other exact Gorelo forwarding domains to `ALLOWED_FORWARD_DOMAINS`, and
@@ -208,7 +223,15 @@ an ordinary `docker compose up`.
      resynchronized from this variable.
    - Select the correct `GORELO_API_BASE_URL` region.
    - Leave `workers_dev` and `preview_urls` set to `false`.
-   - Keep `SPAM_ACTION=forward` until real scores have been reviewed.
+   - The default spam route is quarantine at Cloudflare score 1. Set `SPAM_ACTION` to `forward`, `drop`, or `reject` when a different route is required.
+   - Set `DEFAULT_ACTION=quarantine` to hold messages that match no routing
+     rule for review. Rules still run first; this only changes the final
+     unmatched fallback. Internal quarantine requires `QUARANTINE_MODE=internal`
+     and R2, while mailbox quarantine requires `QUARANTINE_ADDRESS`.
+   - Spam decisions use Cloudflare's inbound spam headers (for example,
+     `x-cf-spamh-score`). The router does not run a local heuristic or an
+     external Postmark check. The legacy `POSTMARK_SPAMCHECK_*` settings are
+     ignored and may be removed from deployments.
    - Add exact public hostnames to `ALLOWED_WEBHOOK_HOSTS` only when webhooks are
      required. Wildcards, ports, IP literals, and local names are rejected.
 
@@ -220,10 +243,10 @@ an ordinary `docker compose up`.
    operators. This protects `/admin`, `/api/v1`, and `/healthz` as soon as the
    Custom Domain appears. Do not protect only `/admin`.
 
-   Onboard the receiving apex domain or dedicated ingestion subdomain in
+   Onboard every receiving apex domain or dedicated ingestion subdomain in
    **Compute → Email Service → Email Routing**, and wait until Cloudflare shows
-   all required routing DNS records as active. The address in the top-level
-   `addresses` list must use that exact hostname. Do not replace an existing
+   all required routing DNS records as active. Each entry in the top-level
+   `addresses` list must use one of those exact hostnames. Do not replace an existing
    mail provider's MX records unless that cutover is intentional.
 
    In **Compute → Email Service → Email Routing → Destination Addresses**, also
@@ -280,7 +303,7 @@ an ordinary `docker compose up`.
    admin token is generated inside the interactive deployment container; later
    deployments preserve the existing Cloudflare secret without displaying or
    rotating it. First-time generation asks for explicit confirmation before
-   creating the value. The declared `*@domain` address becomes an enabled Email
+   creating the value. Each declared `*@domain` address becomes an enabled Email
    Routing catch-all whose action is `worker:gorelo-router`. If an existing
    catch-all is managed outside Wrangler, trigger reconciliation shows the exact
    takeover conflict and asks separately before replacing it. Review that target
@@ -320,7 +343,7 @@ an ordinary `docker compose up`.
    actions remain disabled without the Gorelo key; webhooks remain disabled
    until both the signing secret and exact host allowlist are configured.
 
-9. Confirm the deployment-created rule. Replace `example.com` with the apex
+9. Confirm every deployment-created rule. Replace `example.com` with an apex
    Cloudflare DNS zone; keep using the apex here even when `addresses` contains
    an ingestion subdomain such as `*@alerts.example.com`:
 
@@ -328,14 +351,15 @@ an ordinary `docker compose up`.
    docker compose run --rm cloudflare email routing rules list example.com
    ```
 
-   It must report an enabled catch-all with `worker:gorelo-router`. Do not
+   Repeat for each Cloudflare zone represented by `addresses`. Every result must
+   report an enabled catch-all with `worker:gorelo-router`. Do not
    create per-recipient Cloudflare rules for addresses that Gorelo Router should
    evaluate: an explicit Email Routing rule takes precedence over the catch-all
    and bypasses the application's rules and audit. Remove or deliberately
    repoint any existing exceptions. Cloudflare's
    [routing rule guide](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/)
    and the
-   [full setup guide](docs/setup-guide.md#10-deploy-and-bind-the-catch-all)
+   [full setup guide](docs/setup-guide.md#10-deploy-and-bind-the-catch-alls)
    cover the domain, takeover, and verification flow.
 
 10. Visit the protected production `/admin`, enter `ADMIN_API_TOKEN`, and
@@ -596,6 +620,11 @@ Every `/api/v1` endpoint requires `Authorization: Bearer <ADMIN_API_TOKEN>`. `/h
 | `POST`   | `/api/v1/webhooks`                                         | Register an allow-listed HTTPS destination                 |
 | `PUT`    | `/api/v1/webhooks/:id`                                     | Version-update/enable/disable a destination                |
 | `DELETE` | `/api/v1/webhooks/:id?version=…`                           | Version-delete a destination                               |
+| `GET`    | `/api/v1/inbound-webhook-sources`                          | List authenticated JSON ingress sources                    |
+| `POST`   | `/api/v1/inbound-webhook-sources`                          | Create a source and return its token once                  |
+| `PUT`    | `/api/v1/inbound-webhook-sources/:id`                      | Version-update source mappings and route                   |
+| `DELETE` | `/api/v1/inbound-webhook-sources/:id`                      | Version-delete a source                                    |
+| `POST`   | `/api/v1/inbound-webhook-sources/:id/rotate-token`         | Revoke and replace a source token                          |
 | `POST`   | `/api/v1/extraction/infer`                                 | Infer and verify literal markers from one selected sample  |
 | `GET`    | `/api/v1/parser-captures`                                  | List recent non-content teaching-capture state             |
 | `POST`   | `/api/v1/parser-captures`                                  | Arm one bounded capture from an existing Audit event       |
@@ -608,6 +637,7 @@ Every `/api/v1` endpoint requires `Authorization: Bearer <ADMIN_API_TOKEN>`. `/h
 | `DELETE` | `/api/v1/rules/:id`                                        | Delete one rule                                            |
 | `POST`   | `/api/v1/evaluate`                                         | Dry-run facts without sending or storing                   |
 | `GET`    | `/api/v1/events?limit=50`                                  | Read recent audit summaries                                |
+| `POST`   | `/api/v1/events/:id/recheck`                               | Simulate an email against the current ruleset, without side effects |
 | `GET`    | `/api/v1/events/:id`                                       | Read one hydrated audit record and outbound attempts       |
 | `GET`    | `/api/v1/events/:id/raw`                                   | Download a retained, integrity-checked RFC 5322 message    |
 | `GET`    | `/api/v1/events/:id/training-sample`                       | Read the safest available bounded plain-text sample        |
@@ -620,6 +650,13 @@ Every `/api/v1` endpoint requires `Authorization: Bearer <ADMIN_API_TOKEN>`. `/h
 | `POST`   | `/api/v1/quarantine/:id/dismiss`                           | Dismiss the expected review version with an optional note  |
 | `GET`    | `/api/v1/readiness`                                        | Validate deployment and enabled-rule integration readiness |
 | `GET`    | `/healthz`                                                 | Router-unauthenticated liveness; protect with Access       |
+
+Inbound senders post JSON to `/hooks/v1/:source-slug` with either
+`Authorization: Bearer <source-token>` or `X-Gorelo-Router-Token`. This route
+does not use the admin token. Send a stable `Idempotency-Key` (or `X-Event-Id`)
+and optional `X-Event-Type`; otherwise the exact request-body digest is the
+idempotency key. Successful first receipt returns HTTP 202, and an exact retry
+returns HTTP 200 with the original audit event ID.
 
 Alias batches accept one customer and one to 100 independently scoped values. The write is atomic:
 
@@ -680,9 +717,9 @@ See [docs/rules.md](docs/rules.md) for the rule model and examples.
 
 ## Spam and security boundaries
 
-The live Email Worker API does not expose a synchronous Cloudflare `isSpam` fact. This project therefore computes a transparent score from subject phrases, capitalization, punctuation, and the envelope-sender-domain hint. Its maximum positive score is `8`; it does not inspect body text, URLs, authentication results, reputation, or attachment content.
+The router uses Cloudflare's inbound spam score headers (for example, `x-cf-spamh-score`) and does not compute a local heuristic or call an external spam-scanning service. The numeric score remains available to rule conditions; global spam handling applies when it meets `SPAM_THRESHOLD`.
 
-The safe default `SPAM_ACTION=forward` is observation-only. With a non-forward spam action, matching forward, webhook, ticket, and alert rules still go through global spam policy; only a rule with `"bypassSpam": true` bypasses it. Use that explicit override sparingly and only with independently trusted signals.
+The safe default `SPAM_ACTION=quarantine` holds messages at Cloudflare score 1 or higher. With a non-forward spam action, matching forward, webhook, ticket, and alert rules still go through global spam policy; only a rule with `"bypassSpam": true` bypasses it. Use that explicit override sparingly and only with independently trusted signals.
 
 Extracted customer, contact, technician, and device values are email content,
 not authenticated assertions. Exact catalog matching prevents guessing and
@@ -708,6 +745,20 @@ requested next-message capture. Sensitive header names such as authorization,
 cookies, and API keys are redacted. D1 previews and R2 originals are still
 sensitive client data, and a retained EML may contain active or malicious
 attachments.
+
+For inbound JSON webhooks, D1 stores the source identity, event type,
+idempotency key, payload SHA-256, and only the explicitly mapped bounded scalar
+variables. It never stores the source token, Authorization header, or other
+request headers. The authenticated JSON payload is retained privately with the
+same bounded audit retention as email originals so operators can review a
+received webhook and build mappings/rules after the fact. The token is shown
+once at creation/rotation; only its SHA-256 digest and six-character operator
+hint remain.
+
+CIPP notification webhooks can use the source URL with its one-time token in
+the `token` query parameter because CIPP does not add a custom bearer header.
+Protect the hostname with Cloudflare Access where possible, since URL query
+strings may be retained by upstream logs.
 
 A next-message teaching capture is a separate, temporary private R2 object
 under `parser-samples/` containing normalized plain text only. It expires within

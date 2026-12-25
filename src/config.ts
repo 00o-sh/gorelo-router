@@ -113,6 +113,14 @@ function csv(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
+function booleanSetting(value: string | undefined, fallback: boolean, label: string): boolean {
+  if (value === undefined || value.trim() === "") return fallback;
+  const normalized = value.trim().toLowerCase();
+  if (["1", "true", "yes", "on"].includes(normalized)) return true;
+  if (["0", "false", "no", "off"].includes(normalized)) return false;
+  throw new ConfigurationError(`${label} must be true or false`);
+}
+
 function enumSetting<const T extends string>(
   value: string | undefined,
   fallback: T,
@@ -203,6 +211,15 @@ export function loadConfig(env: Env): RuntimeConfig {
     throw new ConfigurationError("DEFAULT_GORELO_ADDRESS is required");
   }
 
+  const inboundEmailDomains = new Set(csv(env.INBOUND_EMAIL_DOMAINS));
+  for (const domain of inboundEmailDomains) {
+    if (!isValidEmailDomain(domain)) {
+      throw new ConfigurationError(
+        `INBOUND_EMAIL_DOMAINS contains an invalid domain: ${domain}`,
+      );
+    }
+  }
+
   const quarantineAddress = normalizedEmail(
     env.QUARANTINE_ADDRESS,
     "QUARANTINE_ADDRESS",
@@ -236,6 +253,13 @@ export function loadConfig(env: Env): RuntimeConfig {
     );
   }
   const spamAction = spamActionValue as SpamAction;
+  const defaultActionValue = (env.DEFAULT_ACTION ?? "forward").trim().toLowerCase();
+  if (!["forward", "quarantine", "drop", "reject"].includes(defaultActionValue)) {
+    throw new ConfigurationError(
+      "DEFAULT_ACTION must be forward, quarantine, drop, or reject",
+    );
+  }
+  const defaultAction = defaultActionValue as SpamAction;
   if (
     spamAction === "quarantine" &&
     quarantineMode === "mailbox" &&
@@ -243,6 +267,15 @@ export function loadConfig(env: Env): RuntimeConfig {
   ) {
     throw new ConfigurationError(
       "QUARANTINE_ADDRESS is required when SPAM_ACTION is quarantine",
+    );
+  }
+  if (
+    defaultAction === "quarantine" &&
+    quarantineMode === "mailbox" &&
+    !quarantineAddress
+  ) {
+    throw new ConfigurationError(
+      "QUARANTINE_ADDRESS is required when DEFAULT_ACTION is quarantine in mailbox mode",
     );
   }
 
@@ -277,6 +310,7 @@ export function loadConfig(env: Env): RuntimeConfig {
 
   return {
     defaultGoreloAddress,
+    inboundEmailDomains,
     ...(quarantineAddress ? { quarantineAddress } : {}),
     ...(failureForwardAddress ? { failureForwardAddress } : {}),
     ...(releaseFromAddress ? { releaseFromAddress } : {}),
@@ -286,12 +320,13 @@ export function loadConfig(env: Env): RuntimeConfig {
     allowedForwardDestinations,
     spamThreshold: integerSetting(
       env.SPAM_THRESHOLD,
-      5,
+      1,
       "SPAM_THRESHOLD",
       0,
       8,
     ),
     spamAction,
+    defaultAction,
     spamKeywords: csv(env.SPAM_KEYWORDS),
     trustedSenderDomains: new Set(csv(env.TRUSTED_SENDER_DOMAINS)),
     maxParseBytes: integerSetting(
@@ -342,6 +377,23 @@ export function loadConfig(env: Env): RuntimeConfig {
       "WEBHOOK_TIMEOUT_MS",
       50,
       30_000,
+    ),
+    postmarkSpamcheckEnabled: booleanSetting(
+      env.POSTMARK_SPAMCHECK_ENABLED,
+      false,
+      "POSTMARK_SPAMCHECK_ENABLED",
+    ),
+    postmarkSpamcheckUnknownSendersOnly: booleanSetting(
+      env.POSTMARK_SPAMCHECK_UNKNOWN_SENDERS_ONLY,
+      true,
+      "POSTMARK_SPAMCHECK_UNKNOWN_SENDERS_ONLY",
+    ),
+    postmarkSpamcheckTimeoutMs: integerSetting(
+      env.POSTMARK_SPAMCHECK_TIMEOUT_MS,
+      3_000,
+      "POSTMARK_SPAMCHECK_TIMEOUT_MS",
+      250,
+      10_000,
     ),
   };
 }
