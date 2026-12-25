@@ -27,6 +27,8 @@ function fieldValue(
       return email.envelopeTo;
     case "to_local_part":
       return email.toLocalPart;
+    case "to_domain":
+      return email.envelopeTo.slice(email.envelopeTo.lastIndexOf("@") + 1);
     case "subject":
       return email.subject;
     case "body_text":
@@ -45,6 +47,8 @@ function fieldValue(
       return email.rawSize;
     case "has_attachments":
       return email.hasAttachments;
+    case "webhook":
+      return email.webhookVariables?.[condition.webhookKey ?? ""] ?? "";
   }
 }
 
@@ -126,6 +130,15 @@ function compareString(actual: string, condition: RuleCondition): boolean {
   const expected = typeof condition.value === "string" ? condition.value : "";
   const normalizedActual = normalize(actual, caseSensitive);
   const normalizedExpected = normalize(expected, caseSensitive);
+
+  if (condition.operator === "in" && Array.isArray(condition.value)) {
+    const candidates = condition.value.map((candidate) =>
+      normalize(candidate, caseSensitive),
+    );
+    return condition.field === "attachment_name"
+      ? candidates.some((candidate) => normalizedActual.endsWith(candidate))
+      : candidates.includes(normalizedActual);
+  }
 
   switch (condition.operator) {
     case "equals":
@@ -554,13 +567,48 @@ function fallbackDecision(
     }
   }
 
-  const defaultMailbox = resolvedGoreloMailbox(null, config, directory);
-  return {
-    type: "forward",
-    ...defaultMailbox,
-    reason: "default Gorelo route",
-    spam: email.spam,
-  };
+  switch (config.defaultAction) {
+    case "quarantine":
+      if (config.quarantineMode === "internal") {
+        return {
+          type: "quarantine",
+          reason: "no rule matched; default quarantine",
+          spam: email.spam,
+        };
+      }
+      if (!config.quarantineAddress) {
+        throw new Error(
+          "DEFAULT_ACTION is quarantine, but QUARANTINE_ADDRESS is not set",
+        );
+      }
+      return {
+        type: "quarantine",
+        destination: config.quarantineAddress,
+        reason: "no rule matched; default quarantine",
+        spam: email.spam,
+      };
+    case "drop":
+      return {
+        type: "drop",
+        reason: "no rule matched; default drop",
+        spam: email.spam,
+      };
+    case "reject":
+      return {
+        type: "reject",
+        reason: "no rule matched; default reject",
+        spam: email.spam,
+      };
+    case "forward": {
+      const defaultMailbox = resolvedGoreloMailbox(null, config, directory);
+      return {
+        type: "forward",
+        ...defaultMailbox,
+        reason: "default Gorelo route",
+        spam: email.spam,
+      };
+    }
+  }
 }
 
 function matchedRuleDecision(

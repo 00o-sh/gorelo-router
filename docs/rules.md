@@ -43,6 +43,7 @@ persistent default.
 | `from_domain`     | Domain of the envelope sender                     | No                    |
 | `to`              | Envelope recipient, including `+detail`           | No                    |
 | `to_local_part`   | Recipient local part, including `+detail`         | No                    |
+| `to_domain`       | Lower-cased domain of the envelope recipient      | No                    |
 | `subject`         | Decoded subject                                   | No                    |
 | `header`          | Named header; set `headerName`                    | No                    |
 | `message_size`    | Raw message size in bytes                         | No                    |
@@ -585,13 +586,20 @@ This checks decoded filenames only; it is not malware detection.
 
 Headers and envelope domains can be forged unless an upstream control authenticates them. Prefer a dedicated recipient plus independently validated sender/authentication controls before using `bypassSpam`.
 
-### Quarantine a high local spam score
+### Quarantine a Cloudflare spam score
 
 ```json
 {
-  "name": "High local spam score",
+  "name": "Cloudflare spam score",
   "priority": 500,
-  "conditions": [{ "field": "spam_score", "operator": "gte", "value": 5 }],
+  "conditions": [
+    {
+      "field": "header",
+      "operator": "equals",
+      "headerName": "x-cf-spamh-score",
+      "value": "1"
+    }
+  ],
   "action": { "type": "quarantine" }
 }
 ```

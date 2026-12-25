@@ -45,6 +45,61 @@ interface ResolvedClientAudit {
   matchedBy: string;
 }
 
+type ClientResolutionAudit =
+  | { status: "resolved"; id: number; name: string; matchedBy: string }
+  | {
+      status: "not_found" | "ambiguous" | "stale_alias";
+      matchedBy?: string;
+      candidates?: readonly {
+        clientId: number;
+        clientName: string;
+        matchedBy: string;
+      }[];
+    };
+
+/** Credential-free inputs used by each Gorelo resolver, retained only for
+ * operator diagnostics. Values are the already-extracted, bounded template
+ * variables; no API credentials or raw message content is included. */
+function resolutionInputs(
+  action: GoreloRuleAction,
+  variables: Readonly<Record<string, string>>,
+): Readonly<Record<string, { field: string; matchBy: string; value: string }>> {
+  const inputs: Record<
+    string,
+    { field: string; matchBy: string; value: string }
+  > = {};
+  const add = (
+    name: string,
+    resolver: { field: string; matchBy: string } | undefined,
+  ) => {
+    if (!resolver) return;
+    inputs[name] = {
+      field: resolver.field,
+      matchBy: resolver.matchBy,
+      value: (variables[resolver.field] ?? "").slice(0, 998),
+    };
+  };
+  if (action.clientIdentityField) {
+    inputs.client = {
+      field: action.clientIdentityField,
+      matchBy: "client identity",
+      value: (variables[action.clientIdentityField] ?? "").slice(0, 998),
+    };
+  } else if (action.clientId !== undefined) {
+    inputs.client = {
+      field: "(fixed client)",
+      matchBy: "id",
+      value: String(action.clientId),
+    };
+  }
+  if (action.type === "create_ticket") {
+    add("contact", action.contactResolver);
+    add("leadAssignee", action.leadAssigneeResolver);
+    add("agentAsset", action.agentAssetResolver);
+  }
+  return inputs;
+}
+
 type TicketAction = Extract<GoreloRuleAction, { type: "create_ticket" }>;
 type ResolutionEntity = "contact" | "leadAssignee" | "agentAsset";
 type ResolutionFailureStatus =
@@ -55,11 +110,23 @@ interface ResolvedEntityAudit {
   id: number | string;
   name: string;
   matchedBy: string;
+  matchedValue?: string;
+  matchedPrimaryEmail?: string | null;
+  returnedClientId?: number;
+  expectedClientId?: number;
+  deviceName?: string | null;
+  displayName?: string | null;
+  assetStatus?: string | null;
 }
 
 interface FailedEntityAudit {
   status: ResolutionFailureStatus;
   matchedBy: string;
+  value?: string;
+  returnedClientId?: number;
+  expectedClientId?: number;
+  rejectionReason?: string;
+  returnedAssetClientId?: number | null;
 }
 
 type EntityResolutionAudit = ResolvedEntityAudit | FailedEntityAudit;
@@ -190,8 +257,8 @@ function isNullableText(value: unknown, maximum: number): boolean {
   );
 }
 
-function isNullablePositiveId(value: unknown): value is number | null {
-  return value === null || isPositiveId(value);
+function isNullableUnassignedId(value: unknown): value is number | null {
+  return value === null || value === 0 || value === -1 || isPositiveId(value);
 }
 
 function isContactCatalogItem(
@@ -205,9 +272,9 @@ function isContactCatalogItem(
     isNullableText(value.firstName, 512) &&
     isNullableText(value.lastName, 512) &&
     isNullableText(value.primaryEmail, 320) &&
-    isNullableText(value.alias, 512) &&
-    isNullablePositiveId(value.clientId) &&
-    isNullablePositiveId(value.locationId) &&
+    isNullableText(value.alias, 4096) &&
+    isNullableUnassignedId(value.clientId) &&
+    isNullableUnassignedId(value.locationId) &&
     isNullableText(value.status, 256)
   );
 }
@@ -218,15 +285,16 @@ function isAgentAssetCatalogItem(
   if (!isRecord(value)) return false;
   return (
     typeof value.id === "string" &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       value.id,
-    ) &&
+    ) ||
+      /^[1-9][0-9]{0,18}$/.test(value.id)) &&
     typeof value.name === "string" &&
     value.name.length <= 512 &&
     isNullableText(value.displayName, 512) &&
     isNullableText(value.deviceName, 512) &&
-    isNullablePositiveId(value.clientId) &&
-    isNullablePositiveId(value.locationId) &&
+    isNullableUnassignedId(value.clientId) &&
+    isNullableUnassignedId(value.locationId) &&
     isNullableText(value.serialNumber, 512) &&
     isNullableText(value.status, 256)
   );
@@ -340,8 +408,14 @@ function setFailure(
   entity: ResolutionEntity,
   matchedBy: string,
   status: ResolutionFailureStatus,
+  details: {
+    value?: string;
+    returnedClientId?: number;
+    expectedClientId?: number;
+    rejectionReason?: string;
+  } = {},
 ): never {
-  resolutions[entity] = { status, matchedBy };
+  resolutions[entity] = { status, matchedBy, ...details };
   throw new EntityResolutionError(`${entity} resolution failed`);
 }
 
@@ -384,6 +458,34 @@ function resolverMatches(
   );
 }
 
+function safeCatalogFailure(error: unknown): {
+  status: ResolutionFailureStatus;
+  rejectionReason: string;
+} {
+  const candidate = error as {
+    code?: unknown;
+    diagnostic?: { reason?: unknown; detail?: unknown };
+  };
+  const reason =
+    typeof candidate?.diagnostic?.reason === "string"
+      ? candidate.diagnostic.reason
+      : undefined;
+  const detail =
+    typeof candidate?.diagnostic?.detail === "string"
+      ? candidate.diagnostic.detail.slice(0, 160)
+      : undefined;
+  if (reason === "invalid_catalog_item") {
+    return {
+      status: "catalog_unavailable",
+      rejectionReason: `invalid_catalog_item${detail ? ` (${detail})` : ""}`,
+    };
+  }
+  return {
+    status: "catalog_unavailable",
+    rejectionReason: "catalog_unavailable",
+  };
+}
+
 async function resolveContact(
   action: TicketAction,
   variables: Readonly<Record<string, string>>,
@@ -402,10 +504,20 @@ async function resolveContact(
       "contact",
       resolver.matchBy,
       error instanceof ResolutionValueError ? error.status : "invalid",
+      {
+        expectedClientId: clientId,
+        rejectionReason:
+          error instanceof ResolutionValueError
+            ? error.status
+            : "resolver value unavailable",
+      },
     );
   }
   if (resolver.matchBy === "id" && !isCanonicalPositiveId(value)) {
-    return setFailure(resolutions, "contact", resolver.matchBy, "invalid");
+    return setFailure(resolutions, "contact", resolver.matchBy, "invalid", {
+      expectedClientId: clientId,
+      rejectionReason: "contact id is not a valid positive integer",
+    });
   }
   let items: readonly GoreloContactCatalogItem[];
   try {
@@ -415,12 +527,17 @@ async function resolveContact(
       isContactCatalogItem,
       { clientId },
     );
-  } catch {
+  } catch (error) {
+    const failure = safeCatalogFailure(error);
     return setFailure(
       resolutions,
       "contact",
       resolver.matchBy,
       "catalog_unavailable",
+      {
+        expectedClientId: clientId,
+        rejectionReason: `catalog_unavailable: ${failure.rejectionReason}`,
+      },
     );
   }
   const matching = distinctById(
@@ -442,10 +559,26 @@ async function resolveContact(
       "contact",
       resolver.matchBy,
       matching.length ? "invalid" : "not_found",
+      {
+        expectedClientId: clientId,
+        ...(matching.length === 1 && matching[0]!.clientId !== null
+          ? { returnedClientId: matching[0]!.clientId }
+          : {}),
+        ...(matching.length === 1
+          ? { matchedPrimaryEmail: matching[0]!.primaryEmail }
+          : {}),
+        rejectionReason: matching.length
+          ? "client_scope_mismatch: contact matched, but belongs to a different Gorelo client"
+          : "no contact matched the extracted value",
+      },
     );
   }
   if (scoped.length > 1) {
-    return setFailure(resolutions, "contact", resolver.matchBy, "ambiguous");
+    return setFailure(resolutions, "contact", resolver.matchBy, "ambiguous", {
+      expectedClientId: clientId,
+      rejectionReason:
+        "more than one contact matched the extracted value for the client",
+    });
   }
   const resolved = scoped[0]!;
   resolutions.contact = {
@@ -453,6 +586,12 @@ async function resolveContact(
     id: resolved.id,
     name: resolved.name,
     matchedBy: resolver.matchBy,
+    matchedValue: value,
+    matchedPrimaryEmail: resolved.primaryEmail,
+    ...(resolved.clientId === null
+      ? {}
+      : { returnedClientId: resolved.clientId }),
+    expectedClientId: clientId,
   };
   return resolved;
 }
@@ -547,8 +686,10 @@ async function resolveAgentAsset(
   }
   if (
     resolver.matchBy === "id" &&
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      value,
+    !(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        value,
+      ) || /^[1-9][0-9]{0,18}$/.test(value)
     )
   ) {
     return setFailure(resolutions, "agentAsset", resolver.matchBy, "invalid");
@@ -560,12 +701,14 @@ async function resolveAgentAsset(
       "agent-assets",
       isAgentAssetCatalogItem,
     );
-  } catch {
+  } catch (error) {
+    const failure = safeCatalogFailure(error);
     return setFailure(
       resolutions,
       "agentAsset",
       resolver.matchBy,
-      "catalog_unavailable",
+      failure.status,
+      { rejectionReason: failure.rejectionReason },
     );
   }
   const matching = distinctById(
@@ -586,10 +729,27 @@ async function resolveAgentAsset(
       "agentAsset",
       resolver.matchBy,
       matching.length ? "invalid" : "not_found",
+      {
+        ...(matching.length === 1 && matching[0]!.clientId !== null
+          ? { returnedClientId: matching[0]!.clientId }
+          : {}),
+        rejectionReason: matching.length
+          ? "client_scope_mismatch: asset belongs to a different Gorelo client"
+          : "no agent asset matched the extracted value",
+      },
     );
   }
   if (scoped.length > 1) {
-    return setFailure(resolutions, "agentAsset", resolver.matchBy, "ambiguous");
+    return setFailure(
+      resolutions,
+      "agentAsset",
+      resolver.matchBy,
+      "ambiguous",
+      {
+        rejectionReason:
+          "more than one agent asset matched the extracted value for the client",
+      },
+    );
   }
   const resolved = scoped[0]!;
   resolutions.agentAsset = {
@@ -597,6 +757,13 @@ async function resolveAgentAsset(
     id: resolved.id,
     name: resolved.name,
     matchedBy: resolver.matchBy,
+    deviceName: resolved.deviceName,
+    displayName: resolved.displayName,
+    assetStatus: resolved.status,
+    ...(resolved.clientId === null
+      ? {}
+      : { returnedClientId: resolved.clientId }),
+    expectedClientId: clientId,
   };
   return resolved;
 }
@@ -770,24 +937,55 @@ function alertRequest(
   };
 }
 
-/** Builds a bounded, credential-free Gorelo request and its audit snapshot. */
-export async function prepareGoreloAction(
+/** Builds a bounded, credential-free Gorelo request from trusted mappings. */
+export async function prepareGoreloActionFromVariables(
   db: D1Database,
-  facts: EmailFacts,
+  variables: Readonly<Record<string, string>>,
   action: GoreloRuleAction,
   options: { loadCatalog?: GoreloActionCatalogLoader } = {},
 ): Promise<PreparedGoreloAction> {
-  let variables: Record<string, string>;
-  try {
-    variables = extractWebhookVariables(facts, action.fields);
-  } catch {
-    return {
-      actionType: action.type,
-      data: { variables: {} },
-      preflightError: "extraction_failed",
+  const resolverInputs = resolutionInputs(action, variables);
+  const identityField = action.clientIdentityField;
+  const identity = identityField ? variables[identityField]?.trim() : undefined;
+  let clientResolution: ClientResolutionAudit;
+  if (action.clientId !== undefined) {
+    const fixed = await fixedClient(db, action.clientId);
+    clientResolution = fixed
+      ? { status: "resolved", ...fixed }
+      : { status: "not_found", matchedBy: "fixed_client" };
+  } else if (!identity) {
+    clientResolution = {
+      status: "not_found",
+      ...(identityField ? { matchedBy: identityField } : {}),
     };
+  } else {
+    const resolution = await resolveClientIdentity(db, identity, {
+      scope: action.clientAliasScope ?? "global",
+    });
+    clientResolution =
+      resolution.status === "resolved"
+        ? {
+            status: "resolved",
+            id: resolution.client.id,
+            name: resolution.client.name,
+            matchedBy: resolution.matchedBy,
+          }
+        : {
+            status: resolution.status,
+            ...(resolution.status === "not_found" && resolution.reason
+              ? { matchedBy: resolution.reason }
+              : {}),
+            ...(resolution.status === "ambiguous"
+              ? {
+                  candidates: resolution.candidates.map((candidate) => ({
+                    clientId: candidate.clientId,
+                    clientName: candidate.clientName,
+                    matchedBy: candidate.matchedBy,
+                  })),
+                }
+              : {}),
+          };
   }
-
   let client: ResolvedClientAudit | null;
   try {
     client = await resolveClient(db, action, variables);
@@ -797,7 +995,7 @@ export async function prepareGoreloAction(
   if (!client) {
     return {
       actionType: action.type,
-      data: { variables },
+      data: { variables, clientResolution, resolverInputs },
       preflightError: "client_resolution_failed",
     };
   }
@@ -819,6 +1017,8 @@ export async function prepareGoreloAction(
         actionType: action.type,
         data: {
           variables,
+          clientResolution,
+          resolverInputs,
           goreloClient: client,
           ...(Object.keys(entityResolutions).length
             ? { entityResolutions }
@@ -836,6 +1036,8 @@ export async function prepareGoreloAction(
         : alertRequest(action, variables, client.id);
     const data = {
       variables,
+      clientResolution,
+      resolverInputs,
       goreloClient: client,
       ...(Object.keys(entityResolutions).length ? { entityResolutions } : {}),
     };
@@ -861,4 +1063,24 @@ export async function prepareGoreloAction(
       preflightError: "mapping_failed",
     };
   }
+}
+
+/** Builds a bounded, credential-free Gorelo request and its audit snapshot. */
+export async function prepareGoreloAction(
+  db: D1Database,
+  facts: EmailFacts,
+  action: GoreloRuleAction,
+  options: { loadCatalog?: GoreloActionCatalogLoader } = {},
+): Promise<PreparedGoreloAction> {
+  let variables: Record<string, string>;
+  try {
+    variables = extractWebhookVariables(facts, action.fields);
+  } catch {
+    return {
+      actionType: action.type,
+      data: { variables: {} },
+      preflightError: "extraction_failed",
+    };
+  }
+  return prepareGoreloActionFromVariables(db, variables, action, options);
 }

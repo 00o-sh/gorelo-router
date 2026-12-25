@@ -39,6 +39,7 @@
   ],
   "vars": {
     "DEFAULT_GORELO_ADDRESS": "help@gorelo.bbb.support",
+    "INBOUND_EMAIL_DOMAINS": "bbb.limited",
     "ALLOWED_FORWARD_DOMAINS": "bbb.support",
     "ALLOWED_FORWARD_DESTINATIONS": "",
     "QUARANTINE_ADDRESS": "Quarantine@gorelo.bbb.support",
@@ -47,6 +48,7 @@
     "ARCHIVE_MODE": "quarantine",
     "SPAM_THRESHOLD": "5",
     "SPAM_ACTION": "forward",
+    "DEFAULT_ACTION": "forward",
     "MAX_PARSE_BYTES": "10485760",
     "MAX_BODY_CHARACTERS": "200000",
     "MAX_HTML_SCAN_CHARACTERS": "500000",
@@ -55,6 +57,9 @@
     "GORELO_CATALOG_CACHE_SECONDS": "300",
     "ALLOWED_WEBHOOK_HOSTS": "",
     "WEBHOOK_TIMEOUT_MS": "8000",
+    "POSTMARK_SPAMCHECK_ENABLED": "false",
+    "POSTMARK_SPAMCHECK_UNKNOWN_SENDERS_ONLY": "true",
+    "POSTMARK_SPAMCHECK_TIMEOUT_MS": "3000",
   },
   "triggers": {
     "crons": ["*/5 * * * *", "17 3 * * *"],

@@ -25,6 +25,42 @@ function configWithoutQuarantineAddress(
 }
 
 describe("rule condition matching", () => {
+  it("matches dangerous attachment suffix lists", () => {
+    const dangerous = rule({
+      name: "Dangerous attachments",
+      description: "",
+      priority: 10,
+      enabled: true,
+      match: "all",
+      conditions: [
+        condition({
+          field: "attachment_name",
+          operator: "in",
+          value: [".exe", ".docm", ".ps1"],
+        }),
+      ],
+      action: { type: "quarantine" },
+    });
+    expect(
+      decide(
+        email({
+          attachments: [
+            {
+              filename: "invoice.DOCM",
+              mimeType: "application/octet-stream",
+              size: 10,
+            },
+          ],
+          hasAttachments: true,
+        }),
+        [dangerous],
+        config(),
+      ),
+    ).toMatchObject({
+      type: "quarantine",
+      matchedRuleName: "Dangerous attachments",
+    });
+  });
   it("matches sender domains without case sensitivity", () => {
     expect(
       conditionMatches(
@@ -36,6 +72,26 @@ describe("rule condition matching", () => {
         }),
       ),
     ).toBe(true);
+  });
+
+  it("matches the inbound recipient domain independently of its local part", () => {
+    const recipientDomain = condition({
+      field: "to_domain",
+      operator: "equals",
+      value: "alerts.example.net",
+    });
+    expect(
+      conditionMatches(
+        email({ envelopeTo: "printer@ALERTS.EXAMPLE.NET" }),
+        recipientDomain,
+      ),
+    ).toBe(true);
+    expect(
+      conditionMatches(
+        email({ envelopeTo: "printer@monitoring.example.net" }),
+        recipientDomain,
+      ),
+    ).toBe(false);
   });
 
   it("uses safe wildcard matching", () => {

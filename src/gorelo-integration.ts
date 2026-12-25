@@ -75,6 +75,7 @@ export interface GoreloIntegrationDiagnostic {
   stage: GoreloCatalogKind | "connection";
   phase?: GoreloRequestFailurePhase;
   reason?: GoreloFailureReason;
+  detail?: string;
 }
 
 export class GoreloIntegrationError extends Error {
@@ -139,6 +140,9 @@ function mapGoreloError(
               phase: error.diagnostic.phase,
               ...(error.diagnostic.reason
                 ? { reason: error.diagnostic.reason }
+                : {}),
+              ...(error.diagnostic.detail
+                ? { detail: error.diagnostic.detail }
                 : {}),
             }
           : error instanceof GoreloClientError
@@ -285,7 +289,12 @@ async function fetchCompletePagedCatalog<T extends { id: number | string }>(
     if (!page.hasMore) {
       return {
         data: items,
-        totalCount: reportedTotal,
+        // Gorelo can report an unscoped/global totalCount even when a
+        // client-scoped endpoint has returned its complete filtered set.
+        // The cached snapshot must describe the bounded items we actually
+        // collected; the separate limit check above still uses the upstream
+        // count to prevent oversized catalogs.
+        totalCount: items.length,
         nextCursor: null,
         previousCursor: null,
         hasMore: false,
@@ -482,7 +491,13 @@ export async function getGoreloCatalog(
   if (!options.refresh) {
     const cached = await getFreshGoreloCatalogCache(env.DB, key);
     const snapshot = cachedSnapshot(cached?.payload);
-    if (snapshot) return snapshot;
+    // Never reuse a legacy/incomplete snapshot. Older deployments could
+    // persist Gorelo's global totalCount for a scoped catalog, which makes a
+    // valid complete item set look unavailable to the resolver. Refetch it
+    // immediately rather than waiting for the cache TTL to expire.
+    if (snapshot && snapshot.totalCount === snapshot.items.length) {
+      return snapshot;
+    }
   }
   const snapshot = await fetchCatalog(
     integrationClient(env, config),

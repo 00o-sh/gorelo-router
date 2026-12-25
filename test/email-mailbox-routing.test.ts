@@ -71,6 +71,9 @@ class TestDatabase {
     this.sqlite.exec(
       readFileSync("migrations/0003_parser_captures.sql", "utf8"),
     );
+    this.sqlite.exec(
+      readFileSync("migrations/0004_inbound_webhooks.sql", "utf8"),
+    );
   }
 
   prepare(query: string): D1PreparedStatement {
@@ -368,6 +371,7 @@ describe("email mailbox routing", () => {
       "Infrastructure free money lottery winner guaranteed income",
       "Host: attacker-controlled\r\nStatus: offline\r\n",
     );
+    mail.inbound.headers.set("x-cf-spamh-score", "5");
 
     await handleEmail(
       mail.inbound,
@@ -383,7 +387,7 @@ describe("email mailbox routing", () => {
       version: 1,
     });
     await expect(getEvent(db, await onlyEventId(db))).resolves.toMatchObject({
-      spamScore: 6,
+      spamScore: 5,
       status: "forwarded",
     });
   });

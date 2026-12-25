@@ -13,6 +13,7 @@ export interface Env {
   WEBHOOK_SIGNING_SECRET?: string;
   WEBHOOK_TIMEOUT_MS?: string;
   DEFAULT_GORELO_ADDRESS: string;
+  INBOUND_EMAIL_DOMAINS?: string;
   ALLOWED_FORWARD_DOMAINS?: string;
   ALLOWED_FORWARD_DESTINATIONS?: string;
   QUARANTINE_ADDRESS?: string;
@@ -22,12 +23,16 @@ export interface Env {
   ARCHIVE_MODE?: string;
   SPAM_THRESHOLD?: string;
   SPAM_ACTION?: string;
+  DEFAULT_ACTION?: string;
   SPAM_KEYWORDS?: string;
   TRUSTED_SENDER_DOMAINS?: string;
   MAX_PARSE_BYTES?: string;
   MAX_BODY_CHARACTERS?: string;
   MAX_HTML_SCAN_CHARACTERS?: string;
   EVENT_RETENTION_DAYS?: string;
+  POSTMARK_SPAMCHECK_ENABLED?: string;
+  POSTMARK_SPAMCHECK_UNKNOWN_SENDERS_ONLY?: string;
+  POSTMARK_SPAMCHECK_TIMEOUT_MS?: string;
 }
 
 export type SpamAction = "forward" | "quarantine" | "drop" | "reject";
@@ -37,6 +42,7 @@ export type GoreloRegion = "aue" | "usw";
 
 export interface RuntimeConfig {
   defaultGoreloAddress: string;
+  inboundEmailDomains: ReadonlySet<string>;
   quarantineAddress?: string | undefined;
   failureForwardAddress?: string | undefined;
   releaseFromAddress?: string | undefined;
@@ -46,6 +52,7 @@ export interface RuntimeConfig {
   allowedForwardDestinations: ReadonlySet<string>;
   spamThreshold: number;
   spamAction: SpamAction;
+  defaultAction: SpamAction;
   spamKeywords: readonly string[];
   trustedSenderDomains: ReadonlySet<string>;
   maxParseBytes: number;
@@ -59,6 +66,9 @@ export interface RuntimeConfig {
   allowedWebhookHosts: ReadonlySet<string>;
   webhookSigningConfigured: boolean;
   webhookTimeoutMs: number;
+  postmarkSpamcheckEnabled: boolean;
+  postmarkSpamcheckUnknownSendersOnly: boolean;
+  postmarkSpamcheckTimeoutMs: number;
 }
 
 export interface AttachmentFacts {
@@ -90,6 +100,8 @@ export interface SpamAssessment {
 
 export interface EvaluatedEmail extends EmailFacts {
   spam: SpamAssessment;
+  /** Bounded webhook variables when evaluating a webhook-origin rule. */
+  webhookVariables?: Readonly<Record<string, string>>;
 }
 
 export interface StoredRule extends RuleInput {
@@ -206,6 +218,15 @@ export interface ProcessingEvent {
   destinationMailboxName?: string;
   status: ProcessingStatus;
   error?: string;
+  ingress?: {
+    type: "email" | "webhook";
+    sourceId?: string;
+    sourceName?: string;
+    eventType?: string;
+    payloadDigest?: string;
+    idempotencyKey?: string;
+    variables?: Readonly<Record<string, string>>;
+  };
   /** Optional for compatibility with metadata rows written before audit capture. */
   audit?: MessageAudit;
   quarantine?: QuarantineReview;

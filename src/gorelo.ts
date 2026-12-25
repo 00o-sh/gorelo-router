@@ -217,6 +217,8 @@ export type GoreloFailureReason =
 export interface GoreloClientDiagnostic {
   phase: GoreloRequestFailurePhase;
   reason?: GoreloFailureReason;
+  /** Redacted schema location/code only; never includes the invalid value. */
+  detail?: string;
 }
 
 /** A deliberately redacted error: it never contains the API key or response body. */
@@ -251,14 +253,25 @@ const safeIdSchema = z
   .nonnegative()
   .max(Number.MAX_SAFE_INTEGER);
 const positiveIdSchema = safeIdSchema.refine((value) => value > 0);
+// Gorelo uses numeric zero for an unassigned client/location on some agent
+// asset responses. Normalize it at the API boundary so every downstream
+// validator and resolver sees the canonical null representation.
+const optionalUnassignedIdSchema = z
+  .union([z.literal(-1), safeIdSchema, z.null()])
+  .transform((value) => (value === -1 || value === 0 ? null : value))
+  .optional();
 const optionalNameSchema = z.string().max(512).nullable().optional();
 const optionalStatusSchema = z
   .object({ name: z.string().max(256).nullable().optional() })
   .nullable()
   .optional();
 // Gorelo exposes .NET Guid values. Their canonical text form is 8-4-4-4-12,
-// but it does not necessarily carry RFC UUID version and variant bits.
-const goreloGuidSchema = z.string().guid();
+// but it does not necessarily carry RFC UUID version and variant bits (for
+// example, 08dcd2f6-981a-3577-6045-bdc4ac190000). Keep the strict bounded
+// shape without imposing RFC 4122 version/variant semantics.
+const goreloGuidSchema = z
+  .string()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 
 const clientSchema = z.object({
   id: positiveIdSchema,
@@ -286,18 +299,22 @@ const contactSchema = z.object({
   firstName: optionalNameSchema,
   lastName: optionalNameSchema,
   primaryEmail: z.string().max(320).nullable().optional(),
-  alias: z.string().max(512).nullable().optional(),
-  clientId: positiveIdSchema.nullable().optional(),
-  clientLocationId: positiveIdSchema.nullable().optional(),
+  // Gorelo aliases may contain long directory metadata strings.
+  alias: z.string().max(4096).nullable().optional(),
+  // Gorelo uses zero/-1 for unassigned relationships on some contacts.
+  clientId: optionalUnassignedIdSchema,
+  clientLocationId: optionalUnassignedIdSchema,
   status: optionalStatusSchema,
 });
 
 const agentAssetSchema = z.object({
-  id: goreloGuidSchema,
+  // Gorelo has returned both UUID and numeric asset identifiers across API
+  // endpoints/regions. Normalize either safe form to a string below.
+  id: z.union([goreloGuidSchema, safeIdSchema]),
   name: optionalNameSchema,
   displayName: optionalNameSchema,
-  clientId: safeIdSchema.nullable().optional(),
-  clientLocationId: safeIdSchema.nullable().optional(),
+  clientId: optionalUnassignedIdSchema,
+  clientLocationId: optionalUnassignedIdSchema,
   serialNo: z.string().max(512).nullable().optional(),
   status: optionalStatusSchema,
 });
@@ -528,12 +545,12 @@ class SecureGoreloClient implements GoreloClient {
   ): Promise<GoreloPage<GoreloAgentAssetCatalogItem>> {
     const payload = await this.#get("/v1/assets/agents", pageQuery(request));
     return parsePage(payload, agentAssetSchema, (item) => ({
-      id: item.id,
+      id: String(item.id),
       name: label(item.displayName ?? item.name, "Agent asset", item.id),
       displayName: item.displayName ?? null,
       deviceName: optionalCatalogText(item.name),
-      clientId: item.clientId || null,
-      locationId: item.clientLocationId || null,
+      clientId: item.clientId ?? null,
+      locationId: item.clientLocationId ?? null,
       serialNumber: item.serialNo ?? null,
       status: item.status?.name ?? null,
     }));
@@ -1016,8 +1033,13 @@ function parsePage<TInput, TOutput>(
     const containsInvalidItem = parsed.error.issues.some(
       (issue) => issue.path[0] === "data",
     );
+    const issue = parsed.error.issues[0];
+    const detail = issue
+      ? `${issue.path.map((part) => (typeof part === "number" ? `[${part}]` : String(part))).join(".") || "payload"}: ${issue.code}`
+      : undefined;
     throw invalidEnvelope(
       containsInvalidItem ? "invalid_catalog_item" : "invalid_pagination",
+      detail,
     );
   }
   return {
@@ -1132,12 +1154,15 @@ function normalizeResponseEnvelope(payload: unknown): Record<string, unknown> {
   return normalized;
 }
 
-function invalidEnvelope(reason: GoreloFailureReason): GoreloClientError {
+function invalidEnvelope(
+  reason: GoreloFailureReason,
+  detail?: string,
+): GoreloClientError {
   return new GoreloClientError(
     "invalid_response",
     "Gorelo API returned an unexpected response envelope",
     undefined,
-    { phase: "response", reason },
+    { phase: "response", reason, ...(detail ? { detail } : {}) },
   );
 }
 

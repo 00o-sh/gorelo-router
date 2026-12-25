@@ -166,6 +166,28 @@ describe("Email Worker handler", () => {
     expect(fake.outcomeBindings[0]?.[0]).toBe("forwarded");
   });
 
+  it("uses Email Sending for a Gorelo address in the inbound zone", async () => {
+    const fake = database();
+    const mail = message();
+    const send = vi.fn(async () => ({}) as EmailSendResult);
+    const context = executionContext();
+    await handleEmail(
+      mail.inbound,
+      env(fake.db, {
+        INBOUND_EMAIL_DOMAINS: "alerts.example.net,gorelo.example",
+        RELEASE_EMAIL: { send } as unknown as SendEmail,
+        RELEASE_FROM_ADDRESS: "router@alerts.example.net",
+      }),
+      context.context,
+    );
+    await context.settle();
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(mail.forward).not.toHaveBeenCalled();
+    expect(mail.setReject).not.toHaveBeenCalled();
+    expect(fake.outcomeBindings[0]?.[0]).toBe("forwarded");
+  });
+
   it("does not forward when the pre-forward audit cannot be persisted", async () => {
     const statement = {
       bind() {
@@ -194,25 +216,19 @@ describe("Email Worker handler", () => {
     expect(mail.setReject).toHaveBeenCalledWith("Mail processing failed");
   });
 
-  it("sanitizes Unicode diagnostic values before creating forward headers", async () => {
+  it("does not invent local spam reasons", async () => {
     const fake = database();
     const mail = message();
     mail.inbound.headers.set("subject", "=?UTF-8?B?54Sh5paZ?=");
     const context = executionContext();
 
-    await handleEmail(
-      mail.inbound,
-      env(fake.db, { SPAM_KEYWORDS: "無料", SPAM_THRESHOLD: "1" }),
-      context.context,
-    );
+    await handleEmail(mail.inbound, env(fake.db), context.context);
     await context.settle();
 
     expect(mail.setReject).not.toHaveBeenCalled();
     const forwardedHeaders = mail.forward.mock.calls[0]![1]!;
-    expect(forwardedHeaders.get("X-Mail-Parser-Spam-Reasons")).toBe(
-      "subject phrase: ??",
-    );
-    expect(fake.insertBindings[0]?.[7]).toBe('["subject phrase: 無料"]');
+    expect(forwardedHeaders.get("X-Mail-Parser-Spam-Reasons")).toBeNull();
+    expect(fake.insertBindings[0]?.[7]).toBe("[]");
   });
 
   it("uses an ASCII fallback for a Unicode-only SMTP reject reason", async () => {
