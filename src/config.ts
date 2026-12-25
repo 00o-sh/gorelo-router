@@ -113,7 +113,11 @@ function csv(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
-function booleanSetting(value: string | undefined, fallback: boolean, label: string): boolean {
+function booleanSetting(
+  value: string | undefined,
+  fallback: boolean,
+  label: string,
+): boolean {
   if (value === undefined || value.trim() === "") return fallback;
   const normalized = value.trim().toLowerCase();
   if (["1", "true", "yes", "on"].includes(normalized)) return true;
@@ -253,8 +257,12 @@ export function loadConfig(env: Env): RuntimeConfig {
     );
   }
   const spamAction = spamActionValue as SpamAction;
-  const defaultActionValue = (env.DEFAULT_ACTION ?? "forward").trim().toLowerCase();
-  if (!["forward", "quarantine", "drop", "reject"].includes(defaultActionValue)) {
+  const defaultActionValue = (env.DEFAULT_ACTION ?? "forward")
+    .trim()
+    .toLowerCase();
+  if (
+    !["forward", "quarantine", "drop", "reject"].includes(defaultActionValue)
+  ) {
     throw new ConfigurationError(
       "DEFAULT_ACTION must be forward, quarantine, drop, or reject",
     );

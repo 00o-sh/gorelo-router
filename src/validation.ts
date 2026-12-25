@@ -44,7 +44,13 @@ const conditionSchema = z
       ])
       .optional(),
     headerName: z.string().trim().min(1).max(100).optional(),
-    webhookKey: z.string().trim().min(1).max(64).regex(/^[A-Za-z_][A-Za-z0-9_]*$/).optional(),
+    webhookKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
+      .optional(),
     caseSensitive: z.boolean().default(false),
   })
   .strict()
@@ -64,10 +70,18 @@ const conditionSchema = z
       });
     }
     if (condition.field === "webhook" && !condition.webhookKey) {
-      context.addIssue({ code: "custom", path: ["webhookKey"], message: "webhookKey is required when field is webhook" });
+      context.addIssue({
+        code: "custom",
+        path: ["webhookKey"],
+        message: "webhookKey is required when field is webhook",
+      });
     }
     if (condition.field !== "webhook" && condition.webhookKey !== undefined) {
-      context.addIssue({ code: "custom", path: ["webhookKey"], message: "webhookKey is only valid when field is webhook" });
+      context.addIssue({
+        code: "custom",
+        path: ["webhookKey"],
+        message: "webhookKey is only valid when field is webhook",
+      });
     }
 
     if (condition.operator === "exists") {

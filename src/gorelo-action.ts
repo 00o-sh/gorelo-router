@@ -68,7 +68,10 @@ function resolutionInputs(
     string,
     { field: string; matchBy: string; value: string }
   > = {};
-  const add = (name: string, resolver: { field: string; matchBy: string } | undefined) => {
+  const add = (
+    name: string,
+    resolver: { field: string; matchBy: string } | undefined,
+  ) => {
     if (!resolver) return;
     inputs[name] = {
       field: resolver.field,
@@ -83,7 +86,11 @@ function resolutionInputs(
       value: (variables[action.clientIdentityField] ?? "").slice(0, 998),
     };
   } else if (action.clientId !== undefined) {
-    inputs.client = { field: "(fixed client)", matchBy: "id", value: String(action.clientId) };
+    inputs.client = {
+      field: "(fixed client)",
+      matchBy: "id",
+      value: String(action.clientId),
+    };
   }
   if (action.type === "create_ticket") {
     add("contact", action.contactResolver);
@@ -278,7 +285,9 @@ function isAgentAssetCatalogItem(
   if (!isRecord(value)) return false;
   return (
     typeof value.id === "string" &&
-    (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.id) ||
+    (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      value.id,
+    ) ||
       /^[1-9][0-9]{0,18}$/.test(value.id)) &&
     typeof value.name === "string" &&
     value.name.length <= 512 &&
@@ -457,12 +466,14 @@ function safeCatalogFailure(error: unknown): {
     code?: unknown;
     diagnostic?: { reason?: unknown; detail?: unknown };
   };
-  const reason = typeof candidate?.diagnostic?.reason === "string"
-    ? candidate.diagnostic.reason
-    : undefined;
-  const detail = typeof candidate?.diagnostic?.detail === "string"
-    ? candidate.diagnostic.detail.slice(0, 160)
-    : undefined;
+  const reason =
+    typeof candidate?.diagnostic?.reason === "string"
+      ? candidate.diagnostic.reason
+      : undefined;
+  const detail =
+    typeof candidate?.diagnostic?.detail === "string"
+      ? candidate.diagnostic.detail.slice(0, 160)
+      : undefined;
   if (reason === "invalid_catalog_item") {
     return {
       status: "catalog_unavailable",
@@ -495,7 +506,10 @@ async function resolveContact(
       error instanceof ResolutionValueError ? error.status : "invalid",
       {
         expectedClientId: clientId,
-        rejectionReason: error instanceof ResolutionValueError ? error.status : "resolver value unavailable",
+        rejectionReason:
+          error instanceof ResolutionValueError
+            ? error.status
+            : "resolver value unavailable",
       },
     );
   }
@@ -550,7 +564,9 @@ async function resolveContact(
         ...(matching.length === 1 && matching[0]!.clientId !== null
           ? { returnedClientId: matching[0]!.clientId }
           : {}),
-        ...(matching.length === 1 ? { matchedPrimaryEmail: matching[0]!.primaryEmail } : {}),
+        ...(matching.length === 1
+          ? { matchedPrimaryEmail: matching[0]!.primaryEmail }
+          : {}),
         rejectionReason: matching.length
           ? "client_scope_mismatch: contact matched, but belongs to a different Gorelo client"
           : "no contact matched the extracted value",
@@ -560,7 +576,8 @@ async function resolveContact(
   if (scoped.length > 1) {
     return setFailure(resolutions, "contact", resolver.matchBy, "ambiguous", {
       expectedClientId: clientId,
-      rejectionReason: "more than one contact matched the extracted value for the client",
+      rejectionReason:
+        "more than one contact matched the extracted value for the client",
     });
   }
   const resolved = scoped[0]!;
@@ -571,7 +588,9 @@ async function resolveContact(
     matchedBy: resolver.matchBy,
     matchedValue: value,
     matchedPrimaryEmail: resolved.primaryEmail,
-    ...(resolved.clientId === null ? {} : { returnedClientId: resolved.clientId }),
+    ...(resolved.clientId === null
+      ? {}
+      : { returnedClientId: resolved.clientId }),
     expectedClientId: clientId,
   };
   return resolved;
@@ -667,7 +686,11 @@ async function resolveAgentAsset(
   }
   if (
     resolver.matchBy === "id" &&
-    !(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) || /^[1-9][0-9]{0,18}$/.test(value))
+    !(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        value,
+      ) || /^[1-9][0-9]{0,18}$/.test(value)
+    )
   ) {
     return setFailure(resolutions, "agentAsset", resolver.matchBy, "invalid");
   }
@@ -717,9 +740,16 @@ async function resolveAgentAsset(
     );
   }
   if (scoped.length > 1) {
-    return setFailure(resolutions, "agentAsset", resolver.matchBy, "ambiguous", {
-      rejectionReason: "more than one agent asset matched the extracted value for the client",
-    });
+    return setFailure(
+      resolutions,
+      "agentAsset",
+      resolver.matchBy,
+      "ambiguous",
+      {
+        rejectionReason:
+          "more than one agent asset matched the extracted value for the client",
+      },
+    );
   }
   const resolved = scoped[0]!;
   resolutions.agentAsset = {
@@ -730,7 +760,9 @@ async function resolveAgentAsset(
     deviceName: resolved.deviceName,
     displayName: resolved.displayName,
     assetStatus: resolved.status,
-    ...(resolved.clientId === null ? {} : { returnedClientId: resolved.clientId }),
+    ...(resolved.clientId === null
+      ? {}
+      : { returnedClientId: resolved.clientId }),
     expectedClientId: clientId,
   };
   return resolved;

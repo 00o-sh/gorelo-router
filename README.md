@@ -598,58 +598,58 @@ The current trainer learns one message layout per rule; it does not retain sever
 
 Every `/api/v1` endpoint requires `Authorization: Bearer <ADMIN_API_TOKEN>`. `/healthz` does not require the Router bearer token and reports liveness/configuration only, but the production Cloudflare Access policy should still protect it. Authenticated readiness checks the initialized D1 schema, mode-dependent R2 requirement, partial release configuration, and every integration required by an enabled rule—including the Gorelo key/current client directory and signed-webhook configuration/enabled destination.
 
-| Method   | Path                                                       | Purpose                                                    |
-| -------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
-| `GET`    | `/api/v1/runtime`                                          | Read policy posture and review/release capabilities        |
-| `GET`    | `/api/v1/setup/status`                                     | Read non-secret deployment/integration readiness           |
-| `POST`   | `/api/v1/integrations/gorelo/test`                         | Seven bounded key/selector-catalog diagnostic probes       |
-| `GET`    | `/api/v1/integrations/gorelo/mailboxes`                    | List named mailboxes, default, and routing posture         |
-| `POST`   | `/api/v1/integrations/gorelo/mailboxes`                    | Register an authorized Gorelo forwarding mailbox           |
-| `PUT`    | `/api/v1/integrations/gorelo/mailboxes/default`            | Version-change the persistent default mailbox              |
-| `PUT`    | `/api/v1/integrations/gorelo/mailboxes/:id`                | Version-rename or enable/disable a mailbox                 |
-| `DELETE` | `/api/v1/integrations/gorelo/mailboxes/:id?version=…`      | Version-delete an unreferenced, non-default mailbox        |
-| `GET`    | `/api/v1/integrations/gorelo/catalogs/:kind`               | Read a bounded cached/live Gorelo selector catalog         |
-| `GET`    | `/api/v1/integrations/gorelo/clients`                      | List/search imported clients and aliases                   |
-| `POST`   | `/api/v1/integrations/gorelo/clients/import`               | Import the complete bounded Gorelo client catalog          |
-| `POST`   | `/api/v1/integrations/gorelo/client-aliases`               | Add a literal scoped client alias                          |
-| `POST`   | `/api/v1/integrations/gorelo/client-aliases/batch`         | Atomically add up to 100 aliases for one client            |
-| `PUT`    | `/api/v1/integrations/gorelo/client-aliases/:id`           | Version-update an alias                                    |
-| `DELETE` | `/api/v1/integrations/gorelo/client-aliases/:id?version=…` | Version-delete an alias                                    |
-| `GET`    | `/api/v1/integrations/gorelo/client-resolution`            | Preview exact alias/catalog resolution                     |
-| `GET`    | `/api/v1/webhooks`                                         | List destinations and non-secret signing/allowlist posture |
-| `POST`   | `/api/v1/webhooks`                                         | Register an allow-listed HTTPS destination                 |
-| `PUT`    | `/api/v1/webhooks/:id`                                     | Version-update/enable/disable a destination                |
-| `DELETE` | `/api/v1/webhooks/:id?version=…`                           | Version-delete a destination                               |
-| `GET`    | `/api/v1/inbound-webhook-sources`                          | List authenticated JSON ingress sources                    |
-| `POST`   | `/api/v1/inbound-webhook-sources`                          | Create a source and return its token once                  |
-| `PUT`    | `/api/v1/inbound-webhook-sources/:id`                      | Version-update source mappings and route                   |
-| `DELETE` | `/api/v1/inbound-webhook-sources/:id`                      | Version-delete a source                                    |
-| `POST`   | `/api/v1/inbound-webhook-sources/:id/rotate-token`         | Revoke and replace a source token                          |
-| `POST`   | `/api/v1/extraction/infer`                                 | Infer and verify literal markers from one selected sample  |
-| `GET`    | `/api/v1/parser-captures`                                  | List recent non-content teaching-capture state             |
-| `POST`   | `/api/v1/parser-captures`                                  | Arm one bounded capture from an existing Audit event       |
-| `GET`    | `/api/v1/parser-captures/:id`                              | Poll one capture's safe state and sample availability      |
-| `POST`   | `/api/v1/parser-captures/:id/cancel`                       | Version-cancel a pending capture                           |
-| `GET`    | `/api/v1/rules`                                            | List rules in evaluation order                             |
-| `POST`   | `/api/v1/rules`                                            | Create a rule                                              |
-| `GET`    | `/api/v1/rules/:id`                                        | Read one rule                                              |
-| `PUT`    | `/api/v1/rules/:id`                                        | Replace one rule                                           |
-| `DELETE` | `/api/v1/rules/:id`                                        | Delete one rule                                            |
-| `POST`   | `/api/v1/evaluate`                                         | Dry-run facts without sending or storing                   |
-| `GET`    | `/api/v1/events?limit=50`                                  | Read recent audit summaries                                |
+| Method   | Path                                                       | Purpose                                                             |
+| -------- | ---------------------------------------------------------- | ------------------------------------------------------------------- |
+| `GET`    | `/api/v1/runtime`                                          | Read policy posture and review/release capabilities                 |
+| `GET`    | `/api/v1/setup/status`                                     | Read non-secret deployment/integration readiness                    |
+| `POST`   | `/api/v1/integrations/gorelo/test`                         | Seven bounded key/selector-catalog diagnostic probes                |
+| `GET`    | `/api/v1/integrations/gorelo/mailboxes`                    | List named mailboxes, default, and routing posture                  |
+| `POST`   | `/api/v1/integrations/gorelo/mailboxes`                    | Register an authorized Gorelo forwarding mailbox                    |
+| `PUT`    | `/api/v1/integrations/gorelo/mailboxes/default`            | Version-change the persistent default mailbox                       |
+| `PUT`    | `/api/v1/integrations/gorelo/mailboxes/:id`                | Version-rename or enable/disable a mailbox                          |
+| `DELETE` | `/api/v1/integrations/gorelo/mailboxes/:id?version=…`      | Version-delete an unreferenced, non-default mailbox                 |
+| `GET`    | `/api/v1/integrations/gorelo/catalogs/:kind`               | Read a bounded cached/live Gorelo selector catalog                  |
+| `GET`    | `/api/v1/integrations/gorelo/clients`                      | List/search imported clients and aliases                            |
+| `POST`   | `/api/v1/integrations/gorelo/clients/import`               | Import the complete bounded Gorelo client catalog                   |
+| `POST`   | `/api/v1/integrations/gorelo/client-aliases`               | Add a literal scoped client alias                                   |
+| `POST`   | `/api/v1/integrations/gorelo/client-aliases/batch`         | Atomically add up to 100 aliases for one client                     |
+| `PUT`    | `/api/v1/integrations/gorelo/client-aliases/:id`           | Version-update an alias                                             |
+| `DELETE` | `/api/v1/integrations/gorelo/client-aliases/:id?version=…` | Version-delete an alias                                             |
+| `GET`    | `/api/v1/integrations/gorelo/client-resolution`            | Preview exact alias/catalog resolution                              |
+| `GET`    | `/api/v1/webhooks`                                         | List destinations and non-secret signing/allowlist posture          |
+| `POST`   | `/api/v1/webhooks`                                         | Register an allow-listed HTTPS destination                          |
+| `PUT`    | `/api/v1/webhooks/:id`                                     | Version-update/enable/disable a destination                         |
+| `DELETE` | `/api/v1/webhooks/:id?version=…`                           | Version-delete a destination                                        |
+| `GET`    | `/api/v1/inbound-webhook-sources`                          | List authenticated JSON ingress sources                             |
+| `POST`   | `/api/v1/inbound-webhook-sources`                          | Create a source and return its token once                           |
+| `PUT`    | `/api/v1/inbound-webhook-sources/:id`                      | Version-update source mappings and route                            |
+| `DELETE` | `/api/v1/inbound-webhook-sources/:id`                      | Version-delete a source                                             |
+| `POST`   | `/api/v1/inbound-webhook-sources/:id/rotate-token`         | Revoke and replace a source token                                   |
+| `POST`   | `/api/v1/extraction/infer`                                 | Infer and verify literal markers from one selected sample           |
+| `GET`    | `/api/v1/parser-captures`                                  | List recent non-content teaching-capture state                      |
+| `POST`   | `/api/v1/parser-captures`                                  | Arm one bounded capture from an existing Audit event                |
+| `GET`    | `/api/v1/parser-captures/:id`                              | Poll one capture's safe state and sample availability               |
+| `POST`   | `/api/v1/parser-captures/:id/cancel`                       | Version-cancel a pending capture                                    |
+| `GET`    | `/api/v1/rules`                                            | List rules in evaluation order                                      |
+| `POST`   | `/api/v1/rules`                                            | Create a rule                                                       |
+| `GET`    | `/api/v1/rules/:id`                                        | Read one rule                                                       |
+| `PUT`    | `/api/v1/rules/:id`                                        | Replace one rule                                                    |
+| `DELETE` | `/api/v1/rules/:id`                                        | Delete one rule                                                     |
+| `POST`   | `/api/v1/evaluate`                                         | Dry-run facts without sending or storing                            |
+| `GET`    | `/api/v1/events?limit=50`                                  | Read recent audit summaries                                         |
 | `POST`   | `/api/v1/events/:id/recheck`                               | Simulate an email against the current ruleset, without side effects |
-| `GET`    | `/api/v1/events/:id`                                       | Read one hydrated audit record and outbound attempts       |
-| `GET`    | `/api/v1/events/:id/raw`                                   | Download a retained, integrity-checked RFC 5322 message    |
-| `GET`    | `/api/v1/events/:id/training-sample`                       | Read the safest available bounded plain-text sample        |
-| `GET`    | `/api/v1/deliveries`                                       | Filter outbound delivery summaries                         |
-| `GET`    | `/api/v1/deliveries/:id`                                   | Read a safe payload snapshot and immutable attempt history |
-| `GET`    | `/api/v1/quarantine?state=all&limit=50`                    | List review items and state counts                         |
-| `GET`    | `/api/v1/quarantine/:id`                                   | Read a held message's audit and review timeline            |
-| `GET`    | `/api/v1/quarantine/:id/raw`                               | Download retained RFC 5322 as an attachment                |
-| `POST`   | `/api/v1/quarantine/:id/release`                           | Release the expected review version to an allowed address  |
-| `POST`   | `/api/v1/quarantine/:id/dismiss`                           | Dismiss the expected review version with an optional note  |
-| `GET`    | `/api/v1/readiness`                                        | Validate deployment and enabled-rule integration readiness |
-| `GET`    | `/healthz`                                                 | Router-unauthenticated liveness; protect with Access       |
+| `GET`    | `/api/v1/events/:id`                                       | Read one hydrated audit record and outbound attempts                |
+| `GET`    | `/api/v1/events/:id/raw`                                   | Download a retained, integrity-checked RFC 5322 message             |
+| `GET`    | `/api/v1/events/:id/training-sample`                       | Read the safest available bounded plain-text sample                 |
+| `GET`    | `/api/v1/deliveries`                                       | Filter outbound delivery summaries                                  |
+| `GET`    | `/api/v1/deliveries/:id`                                   | Read a safe payload snapshot and immutable attempt history          |
+| `GET`    | `/api/v1/quarantine?state=all&limit=50`                    | List review items and state counts                                  |
+| `GET`    | `/api/v1/quarantine/:id`                                   | Read a held message's audit and review timeline                     |
+| `GET`    | `/api/v1/quarantine/:id/raw`                               | Download retained RFC 5322 as an attachment                         |
+| `POST`   | `/api/v1/quarantine/:id/release`                           | Release the expected review version to an allowed address           |
+| `POST`   | `/api/v1/quarantine/:id/dismiss`                           | Dismiss the expected review version with an optional note           |
+| `GET`    | `/api/v1/readiness`                                        | Validate deployment and enabled-rule integration readiness          |
+| `GET`    | `/healthz`                                                 | Router-unauthenticated liveness; protect with Access                |
 
 Inbound senders post JSON to `/hooks/v1/:source-slug` with either
 `Authorization: Bearer <source-token>` or `X-Gorelo-Router-Token`. This route

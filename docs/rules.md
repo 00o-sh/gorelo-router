@@ -592,7 +592,14 @@ Headers and envelope domains can be forged unless an upstream control authentica
 {
   "name": "Cloudflare spam score",
   "priority": 500,
-  "conditions": [{ "field": "header", "operator": "equals", "headerName": "x-cf-spamh-score", "value": "1" }],
+  "conditions": [
+    {
+      "field": "header",
+      "operator": "equals",
+      "headerName": "x-cf-spamh-score",
+      "value": "1"
+    }
+  ],
   "action": { "type": "quarantine" }
 }
 ```

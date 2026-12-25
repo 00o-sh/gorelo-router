@@ -2151,7 +2151,10 @@ async function handleProtectedApi(
     const event = await getEvent(env.DB, eventId);
     if (!event) return problem(404, "Processing event not found");
     if (event.ingress?.type === "webhook") {
-      throw new HttpError(409, "Webhook events must be rechecked from their webhook source");
+      throw new HttpError(
+        409,
+        "Webhook events must be rechecked from their webhook source",
+      );
     }
     const audit = event.audit;
     const input = dryRunEmailSchema.parse({
@@ -2169,7 +2172,12 @@ async function handleProtectedApi(
     ]);
     const facts = dryRunFacts(input, config.maxBodyCharacters);
     const spam = assessSpam(facts, config);
-    const decision = decide({ ...facts, spam }, rules, config, mailboxDirectory);
+    const decision = decide(
+      { ...facts, spam },
+      rules,
+      config,
+      mailboxDirectory,
+    );
     // Prepare API-only Gorelo actions during recheck as a non-mutating
     // diagnostic.  This deliberately builds the same bounded request used by
     // delivery, but never sends it, so operators can see the extracted client
@@ -2224,7 +2232,9 @@ async function handleProtectedApi(
                 decision.gorelo?.action.clientIdentityField ?? null,
               clientIdentityValue: (() => {
                 const field = decision.gorelo?.action.clientIdentityField;
-                const variables = goreloPreparation.data.variables as Readonly<Record<string, unknown>>;
+                const variables = goreloPreparation.data.variables as Readonly<
+                  Record<string, unknown>
+                >;
                 return field ? String(variables[field] ?? "") : "";
               })(),
               // This data is intentionally credential-free and bounded by the
@@ -2235,7 +2245,9 @@ async function handleProtectedApi(
           }
         : {}),
       limitations: [
-        ...(audit?.bodyTruncated ? ["The retained body preview was truncated"] : []),
+        ...(audit?.bodyTruncated
+          ? ["The retained body preview was truncated"]
+          : []),
         "This is a simulation only; no message was forwarded, stored, or sent to Gorelo",
       ],
     });
@@ -2375,50 +2387,108 @@ async function handleProtectedApi(
     const input = releaseRequestSchema.parse(await readJson(request));
     const actor = reviewActor(request);
     if (!env.MESSAGE_ARCHIVE) {
-      throw new HttpError(503, "Reprocessing requires retained message storage");
+      throw new HttpError(
+        503,
+        "Reprocessing requires retained message storage",
+      );
     }
     const sourceEvent = await getEvent(env.DB, eventId);
-    if (!sourceEvent?.quarantine) throw new HttpError(404, "Quarantined message not found");
+    if (!sourceEvent?.quarantine)
+      throw new HttpError(404, "Quarantined message not found");
     const storage = await getQuarantineStorage(env.DB, eventId);
-    if (!storage?.objectKey) throw new HttpError(409, "This quarantine item has no retained original");
-    if (Date.parse(storage.expiresAt) <= Date.now()) throw new HttpError(410, "The quarantine retention period has expired");
-    const [rules, mailboxDirectory] = await Promise.all([listRules(env.DB), goreloMailboxDirectory(env, config)]);
+    if (!storage?.objectKey)
+      throw new HttpError(409, "This quarantine item has no retained original");
+    if (Date.parse(storage.expiresAt) <= Date.now())
+      throw new HttpError(410, "The quarantine retention period has expired");
+    const [rules, mailboxDirectory] = await Promise.all([
+      listRules(env.DB),
+      goreloMailboxDirectory(env, config),
+    ]);
     // Match against the retained MIME, not the bounded audit preview. The
     // preview can truncate body values and omits attachment content, which
     // would make a reprocess disagree with the original rule engine.
-    const archived = await readArchivedMessage(env.MESSAGE_ARCHIVE, storage.objectKey);
-    if (!archived) throw new HttpError(410, "The retained original is no longer available");
+    const archived = await readArchivedMessage(
+      env.MESSAGE_ARCHIVE,
+      storage.objectKey,
+    );
+    if (!archived)
+      throw new HttpError(410, "The retained original is no longer available");
     let raw: ArrayBuffer;
     try {
       raw = await verifiedArchivedArrayBuffer(archived, storage.sha256);
     } catch (error) {
-      throw new HttpError(410, error instanceof Error ? error.message : "The retained original is invalid");
+      throw new HttpError(
+        410,
+        error instanceof Error
+          ? error.message
+          : "The retained original is invalid",
+      );
     }
-    const facts = await extractEmailFacts({
-      from: sourceEvent.envelopeFrom,
-      to: sourceEvent.envelopeTo,
-      headers: new Headers(sourceEvent.audit?.headers ?? {}),
-      rawSize: raw.byteLength,
-      raw: new ReadableStream(),
-      forward: async () => undefined,
-      setReject: () => undefined,
-      reply: async () => undefined,
-    } as unknown as ForwardableEmailMessage, rules, config, raw, true);
-    const decision = decide({ ...facts, spam: assessSpam(facts, config) }, rules, config, mailboxDirectory);
+    const facts = await extractEmailFacts(
+      {
+        from: sourceEvent.envelopeFrom,
+        to: sourceEvent.envelopeTo,
+        headers: new Headers(sourceEvent.audit?.headers ?? {}),
+        rawSize: raw.byteLength,
+        raw: new ReadableStream(),
+        forward: async () => undefined,
+        setReject: () => undefined,
+        reply: async () => undefined,
+      } as unknown as ForwardableEmailMessage,
+      rules,
+      config,
+      raw,
+      true,
+    );
+    const decision = decide(
+      { ...facts, spam: assessSpam(facts, config) },
+      rules,
+      config,
+      mailboxDirectory,
+    );
     const gorelo = decision.gorelo;
     if (decision.type !== "forward" || (!decision.destination && !gorelo)) {
-      const actionType = gorelo?.action.type ?? (decision.webhook ? "forward_webhook" : decision.type);
-      throw new HttpError(422, "The current rules do not produce a processable action", { decision: decision.type, actionType, matchedRuleName: decision.matchedRuleName });
+      const actionType =
+        gorelo?.action.type ??
+        (decision.webhook ? "forward_webhook" : decision.type);
+      throw new HttpError(
+        422,
+        "The current rules do not produce a processable action",
+        {
+          decision: decision.type,
+          actionType,
+          matchedRuleName: decision.matchedRuleName,
+        },
+      );
     }
-    let preparedGorelo: Awaited<ReturnType<typeof prepareGoreloAction>> | undefined;
+    let preparedGorelo:
+      Awaited<ReturnType<typeof prepareGoreloAction>> | undefined;
     if (gorelo) {
-      preparedGorelo = await prepareGoreloAction(env.DB, facts, gorelo.action, { loadCatalog: (kind, options) => getGoreloCatalog(env, config, kind, options) });
-      if (preparedGorelo.preflightError || !preparedGorelo.request) throw new HttpError(422, "The current Gorelo action could not be prepared", { preflightError: preparedGorelo.preflightError });
+      preparedGorelo = await prepareGoreloAction(env.DB, facts, gorelo.action, {
+        loadCatalog: (kind, options) =>
+          getGoreloCatalog(env, config, kind, options),
+      });
+      if (preparedGorelo.preflightError || !preparedGorelo.request)
+        throw new HttpError(
+          422,
+          "The current Gorelo action could not be prepared",
+          { preflightError: preparedGorelo.preflightError },
+        );
     } else if (!env.RELEASE_EMAIL || !config.releaseFromAddress) {
-      throw new HttpError(503, "The current forward action is not configured for reprocessing");
+      throw new HttpError(
+        503,
+        "The current forward action is not configured for reprocessing",
+      );
     }
     const processDestination = gorelo ? "gorelo-api" : decision.destination!;
-    const started = await beginQuarantineRelease(env.DB, eventId, input.version, processDestination, input.note ?? "Processed with current rules", actor);
+    const started = await beginQuarantineRelease(
+      env.DB,
+      eventId,
+      input.version,
+      processDestination,
+      input.note ?? "Processed with current rules",
+      actor,
+    );
     if (started.status !== "updated") mutationProblem(started.status);
     const releaseVersion = started.review.version;
     let dispatchAccepted = false;
@@ -2427,7 +2497,11 @@ async function handleProtectedApi(
       let messageId: string;
       if (gorelo) {
         const prepared = preparedGorelo!;
-        if (!prepared.request) throw new HttpError(422, "The current Gorelo action could not be prepared");
+        if (!prepared.request)
+          throw new HttpError(
+            422,
+            "The current Gorelo action could not be prepared",
+          );
         const deliveryBase = {
           eventId,
           actionIndex: 0,
@@ -2436,25 +2510,56 @@ async function handleProtectedApi(
             ? { ruleSnapshotId: decision.matchedRuleSnapshotId }
             : {}),
         };
-        const execution = prepared.actionType === "create_ticket"
-          ? await executeGoreloDelivery(env, config, {
-              ...deliveryBase,
-              actionType: "create_ticket",
-              request: prepared.request as GoreloCreateTicketRequest,
-            })
-          : await executeGoreloDelivery(env, config, {
-              ...deliveryBase,
-              actionType: "create_alert",
-              request: prepared.request as GoreloCreateAlertRequest,
-            });
+        const execution =
+          prepared.actionType === "create_ticket"
+            ? await executeGoreloDelivery(env, config, {
+                ...deliveryBase,
+                actionType: "create_ticket",
+                request: prepared.request as GoreloCreateTicketRequest,
+              })
+            : await executeGoreloDelivery(env, config, {
+                ...deliveryBase,
+                actionType: "create_alert",
+                request: prepared.request as GoreloCreateAlertRequest,
+              });
         if (execution.status !== "succeeded") {
-          if (execution.status === "uncertain") await markQuarantineReleaseUncertain(env.DB, eventId, releaseVersion, "dispatch_outcome_unknown", actor);
-          else await failQuarantineRelease(env.DB, eventId, releaseVersion, "Gorelo action failed", actor);
-          throw new HttpError(502, execution.status === "uncertain" ? "Gorelo action outcome is uncertain; manual review is required" : "Gorelo action failed");
+          if (execution.status === "uncertain")
+            await markQuarantineReleaseUncertain(
+              env.DB,
+              eventId,
+              releaseVersion,
+              "dispatch_outcome_unknown",
+              actor,
+            );
+          else
+            await failQuarantineRelease(
+              env.DB,
+              eventId,
+              releaseVersion,
+              "Gorelo action failed",
+              actor,
+            );
+          throw new HttpError(
+            502,
+            execution.status === "uncertain"
+              ? "Gorelo action outcome is uncertain; manual review is required"
+              : "Gorelo action failed",
+          );
         }
-        messageId = execution.delivery.providerId ?? ("delivery:" + execution.delivery.id);
+        messageId =
+          execution.delivery.providerId ?? "delivery:" + execution.delivery.id;
       } else {
-        const releasedEmail = createReleasedEmailMessage(config.releaseFromAddress!, decision.destination!, prepareReleasedMessage(raw, { from: config.releaseFromAddress!, to: decision.destination!, originalEnvelopeFrom: sourceEvent.envelopeFrom, originalEnvelopeTo: sourceEvent.envelopeTo, releaseId: eventId }));
+        const releasedEmail = createReleasedEmailMessage(
+          config.releaseFromAddress!,
+          decision.destination!,
+          prepareReleasedMessage(raw, {
+            from: config.releaseFromAddress!,
+            to: decision.destination!,
+            originalEnvelopeFrom: sourceEvent.envelopeFrom,
+            originalEnvelopeTo: sourceEvent.envelopeTo,
+            releaseId: eventId,
+          }),
+        );
         const sendResult = await env.RELEASE_EMAIL!.send(releasedEmail);
         messageId = sendResult.messageId;
       }
@@ -2463,19 +2568,48 @@ async function handleProtectedApi(
       // rather than moving it back to release_failed and risking a duplicate.
       dispatchAccepted = true;
       dispatchMessageId = messageId;
-      const completed = await completeQuarantineRelease(env.DB, eventId, releaseVersion, messageId, actor);
-      if (completed.status !== "updated") throw new Error("Audit completion conflict");
+      const completed = await completeQuarantineRelease(
+        env.DB,
+        eventId,
+        releaseVersion,
+        messageId,
+        actor,
+      );
+      if (completed.status !== "updated")
+        throw new Error("Audit completion conflict");
       const event = await getEvent(env.DB, eventId);
-      return json({ event: event ? await hydratedEvent(env, config, event) : null, decision, processed: true });
+      return json({
+        event: event ? await hydratedEvent(env, config, event) : null,
+        decision,
+        processed: true,
+      });
     } catch (error) {
       try {
         if (dispatchAccepted) {
-          await markQuarantineReleaseUncertain(env.DB, eventId, releaseVersion, "audit_completion_unknown", actor, dispatchMessageId);
+          await markQuarantineReleaseUncertain(
+            env.DB,
+            eventId,
+            releaseVersion,
+            "audit_completion_unknown",
+            actor,
+            dispatchMessageId,
+          );
         } else {
-          await failQuarantineRelease(env.DB, eventId, releaseVersion, "Reprocessing failed", actor);
+          await failQuarantineRelease(
+            env.DB,
+            eventId,
+            releaseVersion,
+            "Reprocessing failed",
+            actor,
+          );
         }
-      } catch { /* retain releasing state if transition is uncertain */ }
-      throw new HttpError(502, error instanceof Error ? error.message : "Reprocessing failed");
+      } catch {
+        /* retain releasing state if transition is uncertain */
+      }
+      throw new HttpError(
+        502,
+        error instanceof Error ? error.message : "Reprocessing failed",
+      );
     }
   }
 
