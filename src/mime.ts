@@ -246,7 +246,9 @@ export async function extractEmailFacts(
 
   return {
     ...basic,
-    subject: parsed.subject ?? basic.subject,
+    // The parser keeps a folded header's tabs and spaces; subject rules expect
+    // single spaces.
+    subject: parsed.subject?.replace(/\s+/g, " ") ?? basic.subject,
     bodyText: parsedText,
     attachments,
     hasAttachments: attachments.length > 0,

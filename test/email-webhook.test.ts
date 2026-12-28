@@ -151,6 +151,7 @@ function message(body: string): {
       }),
       raw: new Blob([raw]).stream(),
       rawSize: raw.byteLength,
+      canBeForwarded: true,
       setReject,
       forward,
       async reply() {

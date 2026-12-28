@@ -111,6 +111,7 @@ function message(
     headers: new Headers({ subject: "Test", "message-id": "<test@example>" }),
     raw: new Blob([raw]).stream(),
     rawSize: raw.byteLength,
+    canBeForwarded: true,
     setReject,
     forward,
     async reply() {
