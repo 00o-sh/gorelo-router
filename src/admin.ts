@@ -32,6 +32,7 @@ const ADMIN_HTML = String.raw`<!doctype html>
     ::selection { color:var(--navigation-contrast); background:var(--brand); }
     html { min-height:100%; background:var(--canvas); }
     body { min-height:100vh; margin:0; font:14px/1.5 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink); background:var(--canvas); }
+    h1,h2,h3,h4,h5,h6 { color:inherit; }
     button,input,select,textarea { font:inherit; }
     input,select,textarea { caret-color:var(--brand); }
     button,input,select,textarea,summary { -webkit-tap-highlight-color:transparent; }

@@ -20,17 +20,17 @@
     "db:migrate:remote": "wrangler d1 migrations apply mail-parser --remote"
   },
   "dependencies": {
-    "@tabler/core": "1.4.0",
-    "postal-mime": "2.7.6",
-    "zod": "4.4.3"
+    "@tabler/core": "1.8.6",
+    "postal-mime": "4.3.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20260901.1",
-    "@types/node": "26.2.0",
-    "prettier": "3.9.6",
-    "typescript": "7.0.2",
-    "vitest": "4.1.10",
-    "wrangler": "4.127.1"
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@types/node": "26.6.12",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
   },
   "engines": {
     "node": ">=22"

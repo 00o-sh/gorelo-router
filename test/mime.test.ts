@@ -23,6 +23,7 @@ function inbound(raw: Uint8Array): ForwardableEmailMessage {
     headers,
     raw: new Blob([raw]).stream(),
     rawSize: raw.byteLength,
+    canBeForwarded: true,
     setReject() {},
     async forward() {
       return {} as EmailSendResult;
@@ -67,6 +68,14 @@ describe("MIME extraction", () => {
     const facts = extractBasicEmailFacts(inbound(await fixture()));
     expect(Object.getPrototypeOf(facts.headers)).toBeNull();
     expect(Object.hasOwn(facts.headers, "constructor")).toBe(false);
+  });
+
+  it("matches folded subjects with single spaces", async () => {
+    const raw = new TextEncoder().encode(
+      "Subject: Backup failed on\r\n\tSERVER01\r\n\r\nBody",
+    );
+    const facts = await extractEmailFacts(inbound(raw), [bodyRule()], config());
+    expect(facts.subject).toBe("Backup failed on SERVER01");
   });
 
   it("skips MIME parsing when no active rule needs content", async () => {
